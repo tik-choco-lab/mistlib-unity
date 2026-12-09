@@ -25,8 +25,10 @@ in mistlib-examples connects two browser tabs and exchanges messages using only 
 | Try a newer (beta) engine in Unity, connect Unity to the browser demos, or use Python | The Unity wrapper in [mistlib-examples](https://github.com/tik-choco-lab/mistlib-examples/tree/main/wrappers/unity) (Python: its Python wrapper) |
 | Use MistLib in a browser or from C/C++ | [mistlib](https://github.com/tik-choco-lab/mistlib) (npm package and native releases) |
 
-- Peers connect only when they run the same engine version. This package bundles engine 0.7.1;
-  the browser tutorial and mistlib-examples may use a newer version. Check before mixing them.
+- Run the same engine version on every peer; that is the supported setup. This package bundles
+  engine 0.7.1, while the browser tutorial and mistlib-examples use 0.8.0-beta.6. A native spot check
+  connected 0.7.1 with 0.7.3 and 0.8.0-beta.6, but mixed versions are not guaranteed. See
+  [COMPATIBILITY.md](COMPATIBILITY.md) for the version list and what has been checked.
 - Both Unity packages are named `com.tik-choco.mistlib` but have different C# APIs
   (`TikChoco.MistLib.MistClient` here, `MistLib.MistEngine` in mistlib-examples). Install only one per project.
 - [MistNet](https://github.com/tik-choco-lab/mistnet) is the earlier Unity-only networking library.
@@ -35,10 +37,13 @@ in mistlib-examples connects two browser tabs and exchanges messages using only 
 ## Status
 
 This package is **experimental**. The 0.7.1 native ABI has no shutdown or
-callback-unregistration function. Use one initialized client per process; repeated Editor Play Mode
-sessions and managed domain reloads are unsupported. Restart the Editor between sessions.
-`Dispose()` leaves all rooms and stops managed event delivery, but the native runtime stays
-alive until the process exits.
+callback-unregistration function. Use one initialized client per process. `Dispose()` leaves all
+rooms and stops managed event delivery, but the native runtime stays alive until the process exits.
+Repeated Play Mode sessions in one Editor are not verified in Unity. At the native level, joining
+again in the same process after leaving worked ([details](COMPATIBILITY.md#repeated-play-mode-in-one-editor)).
+Always dispose the client. The Editor disposes a client that is still initialized when Play Mode ends
+or before a script reload, and logs a warning. If a node stops producing events after a re-run,
+restart the Editor.
 
 ## Requirements
 

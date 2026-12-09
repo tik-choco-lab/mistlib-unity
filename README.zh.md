@@ -23,8 +23,9 @@ mistlib-examples 的[五分钟教程](https://github.com/tik-choco-lab/mistlib-e
 | 在 Unity 中试用较新的（测试版）引擎，将 Unity 与浏览器演示连接，或使用 Python | [mistlib-examples](https://github.com/tik-choco-lab/mistlib-examples/tree/main/wrappers/unity) 中的 Unity 封装（Python 用 Python 封装） |
 | 在浏览器中或通过 C/C++ 使用 MistLib | [mistlib](https://github.com/tik-choco-lab/mistlib)（npm 包和原生发布版） |
 
-- 只有运行相同引擎版本的节点才能互相连接。本包捆绑引擎 0.7.1；浏览器教程和 mistlib-examples
-  可能使用更新的版本，混用前请先确认。
+- 请在所有节点上使用相同的引擎版本，这是受支持的配置。本包捆绑引擎 0.7.1，浏览器教程和 mistlib-examples
+  使用 0.8.0-beta.6。原生层面的抽查中 0.7.1 能与 0.7.3 和 0.8.0-beta.6 连接，但不保证不同版本可以混用。
+  版本列表和已验证范围请参阅 [COMPATIBILITY.md](COMPATIBILITY.md)（英文）。
 - 两个 Unity 包的名称都是 `com.tik-choco.mistlib`，但 C# API 不同（本包为 `TikChoco.MistLib.MistClient`，
   mistlib-examples 为 `MistLib.MistEngine`）。每个项目只安装其中一个。
 - [MistNet](https://github.com/tik-choco-lab/mistnet) 是早期仅支持 Unity 的网络库，是拥有独立 API 的另一个项目，
@@ -33,9 +34,11 @@ mistlib-examples 的[五分钟教程](https://github.com/tik-choco-lab/mistlib-e
 ## 开发状态
 
 此包处于**实验阶段**。0.7.1 原生 ABI 没有关闭运行时或注销回调的函数。
-每个进程只能使用一个已初始化的客户端；不支持在同一个 Editor 进程中反复进入 Play Mode，也不支持托管域重载。
-请在两次运行之间重启 Editor。`Dispose()` 会退出所有房间并停止向托管端分发事件，
-但原生运行时会一直保留到进程退出。
+每个进程只能使用一个已初始化的客户端。`Dispose()` 会退出所有房间并停止向托管端分发事件，
+但原生运行时会一直保留到进程退出。在同一个 Editor 中反复进入 Play Mode 尚未在 Unity 中验证；在原生层面，
+已确认同一进程在退出后可以再次加入（[详情](COMPATIBILITY.md#repeated-play-mode-in-one-editor)）。
+请务必释放客户端。若 Play Mode 结束时或脚本重载前仍有已初始化的客户端，Editor 会将其释放并输出警告。
+如果再次运行后节点不再产生事件，请重启 Editor。
 
 ## 环境要求
 

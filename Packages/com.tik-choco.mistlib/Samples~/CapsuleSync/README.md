@@ -39,9 +39,10 @@ Launching the same player twice differs by platform:
 Two different components can share a room the same way, as long as each runs in its own process: the
 restriction is one `MistClient` per process, not one behaviour per room.
 
-The 0.7.1 engine cannot unload its native runtime, so repeated Play Mode sessions in one Editor
-process are not supported. Restart the Editor (and any virtual players) between runs if a node stops
-producing events.
+The 0.7.1 engine cannot unload its native runtime. The sample disposes its client in `OnDestroy`,
+which leaves every room before the next Play Mode session. Repeated Play Mode sessions in one Editor
+have not been verified in Unity. If a node stops producing events after a re-run, restart the Editor
+and any virtual players.
 
 ## What the sample shows
 

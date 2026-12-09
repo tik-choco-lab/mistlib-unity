@@ -14,6 +14,7 @@ namespace TikChoco.MistLib
 
         private int ownerThreadId;
         private bool disposed;
+        private bool initializedInPlayMode;
 
         public event Action<MistEvent> EventReceived;
         public event Action<MistLogEvent> LogReceived;
@@ -53,7 +54,8 @@ namespace TikChoco.MistLib
                 if (activeClient != null && activeClient != this)
                 {
                     throw new InvalidOperationException(
-                        "mistlib-native is process-global; only one initialized MistClient is supported.");
+                        "mistlib-native is process-global; only one initialized MistClient is supported. " +
+                        "Dispose the existing client first, and run each additional node in its own process.");
                 }
                 activeClient = this;
             }
@@ -96,6 +98,7 @@ namespace TikChoco.MistLib
                 }
 
                 IsInitialized = true;
+                initializedInPlayMode = IsPlaying();
                 if (!string.IsNullOrWhiteSpace(options.InitialRoom))
                 {
                     JoinRoom(options.InitialRoom);
@@ -293,6 +296,61 @@ namespace TikChoco.MistLib
                 disposed = true;
             }
         }
+
+        /// <summary>
+        /// Disposes the process's initialized client, if any, and reports whether one was disposed.
+        /// The Editor calls this when a client outlives Play Mode or a script reload.
+        /// </summary>
+        internal static bool DisposeActiveClient(string reason, bool onlyIfInitializedInPlayMode)
+        {
+            MistClient client;
+            lock (GlobalLock)
+            {
+                client = activeClient;
+            }
+            if (client == null || (onlyIfInitializedInPlayMode && !client.initializedInPlayMode))
+            {
+                return false;
+            }
+
+            Debug.LogWarning(
+                "MistLib: a MistClient was still initialized " + reason + ". It has left all rooms and been " +
+                "disposed so that the native engine stops calling into unloaded scripts. Call Dispose() " +
+                "(for example from OnDestroy) when you are done with a client.");
+            client.Dispose();
+            return true;
+        }
+
+        private static bool IsPlaying()
+        {
+            try
+            {
+                return Application.isPlaying;
+            }
+            catch (UnityException)
+            {
+                // Initialize was called off the main thread; only Play Mode code does that.
+                return true;
+            }
+        }
+
+#if UNITY_EDITOR
+        // The 0.7.1 native ABI cannot unregister callbacks. Leaving every room before Unity unloads
+        // the scripting domain stops the engine from calling back into delegates that no longer exist.
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void RegisterEditorLifecycleGuards()
+        {
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += () =>
+                DisposeActiveClient("before a script reload", false);
+            UnityEditor.EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == UnityEditor.PlayModeStateChange.EnteredEditMode)
+                {
+                    DisposeActiveClient("after Play Mode ended", true);
+                }
+            };
+        }
+#endif
 
         internal void Dispatch(MistEvent item)
         {

@@ -5,6 +5,16 @@
 - Docs: added a "Which MistLib package?" guide to the READMEs (browser tutorial first, this package vs.
   the mistlib-examples Unity wrapper vs. mistlib, engine-version matching, and MistNet as a separate
   earlier library). Moved the maintainer note to the end of the English README.
+- Editor: a `MistClient` still initialized when Play Mode ends (if it was initialized in Play Mode) or
+  before a script reload is now disposed with a warning. It leaves every room, so the native engine,
+  which cannot unregister callbacks, stops calling into scripts Unity is about to unload. A native
+  check showed no callbacks after `leave_all_rooms`. With domain reload disabled, the next Play Mode
+  session no longer fails because a forgotten client still holds the process.
+- The error for a second initialized client now says to dispose the first one or use another process.
+- Docs: added `COMPATIBILITY.md` with the supported versions, the engine versions used by related
+  projects, and the native re-run and mixed-version checks run on 2026-12-10. Unity Editor
+  behaviour is listed as not verified. The READMEs now say mixed engine versions are unsupported rather
+  than unable to connect, and describe Play Mode re-runs as not verified in Unity.
 
 ## [0.7.1] - 2026-10-26
 

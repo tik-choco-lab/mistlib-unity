@@ -103,6 +103,20 @@ namespace TikChoco.MistLib.Tests
             Assert.Throws<ObjectDisposedException>(() => client.LeaveAllRooms());
         }
 
+        /// <summary>
+        /// The Editor guard runs on every Play Mode exit and script reload; with no initialized client
+        /// it must do nothing, and an uninitialized client must not be mistaken for an active one.
+        /// </summary>
+        [Test]
+        public void EditorGuardIgnoresUninitializedClients()
+        {
+            using (new MistClient())
+            {
+                Assert.That(MistClient.DisposeActiveClient("in a test", false), Is.False);
+                Assert.That(MistClient.DisposeActiveClient("in a test", true), Is.False);
+            }
+        }
+
         [TestCase(MistEventType.Raw, 0u)]
         [TestCase(MistEventType.Overlay, 1u)]
         [TestCase(MistEventType.PeerConnected, 2u)]

@@ -24,8 +24,9 @@ Python 3とブラウザーだけで、2つのタブをつないでメッセー�
 | 新しい（ベータ版の）エンジンをUnityで試す、Unityとブラウザーのデモをつなぐ、Pythonから使う | [mistlib-examples](https://github.com/tik-choco-lab/mistlib-examples/tree/main/wrappers/unity)のUnityラッパー（PythonはPythonラッパー） |
 | ブラウザーやC/C++からMistLibを使う | [mistlib](https://github.com/tik-choco-lab/mistlib)（npmパッケージとネイティブのリリース） |
 
-- ピア同士は同じエンジンバージョンでないと接続できません。このパッケージはエンジン0.7.1を同梱しています。
-  ブラウザーのチュートリアルやmistlib-examplesは新しいバージョンを使う場合があるため、組み合わせる前に確認してください。
+- すべてのピアで同じエンジンバージョンを使ってください。サポートしているのはこの構成です。このパッケージはエンジン0.7.1を同梱し、
+  ブラウザーのチュートリアルとmistlib-examplesは0.8.0-beta.6を使います。ネイティブでの確認では0.7.1と0.7.3・0.8.0-beta.6が
+  接続できましたが、異なるバージョンの組み合わせは保証しません。対応版の一覧と確認済みの範囲は[COMPATIBILITY.md](COMPATIBILITY.md)（英語）を参照してください。
 - どちらのUnityパッケージも名前は`com.tik-choco.mistlib`ですが、C# APIが異なります
   （ここでは`TikChoco.MistLib.MistClient`、mistlib-examplesでは`MistLib.MistEngine`）。1つのプロジェクトには片方だけを入れてください。
 - [MistNet](https://github.com/tik-choco-lab/mistnet)は以前のUnity専用ネットワークライブラリです。
@@ -35,9 +36,11 @@ Python 3とブラウザーだけで、2つのタブをつないでメッセー�
 
 このパッケージは**実験段階**です。0.7.1のネイティブABIにはシャットダウンと
 コールバック登録解除の関数がありません。初期化するクライアントは1プロセスにつき1つにしてください。
-同じEditorでのPlay Modeの繰り返しやマネージドドメインの再読み込みは未サポートです。
-実行の間にEditorを再起動してください。`Dispose()`はすべてのルームから退出し、マネージド側への
-イベント配信を止めますが、ネイティブランタイムはプロセス終了まで残ります。
+`Dispose()`はすべてのルームから退出し、マネージド側へのイベント配信を止めますが、ネイティブランタイムは
+プロセス終了まで残ります。同じEditorでのPlay Modeの繰り返しはUnityでは未検証です。ネイティブでは、
+同じプロセスで退出後に再参加できることを確認しました（[詳細](COMPATIBILITY.md#repeated-play-mode-in-one-editor)）。
+クライアントは必ず破棄してください。Play Mode終了時やスクリプト再読み込みの前に初期化済みのクライアントが
+残っていると、Editorがそれを破棄して警告を出します。再実行後にイベントが届かなくなった場合はEditorを再起動してください。
 
 ## 必要な環境
 
