@@ -12,6 +12,25 @@
 C# APIとMistLibエンジン0.7.1を同梱し、パッケージとエンジンのバージョンはどちらも0.7.1です。ピアはNostrリレーで互いを発見し、
 WebRTCデータチャネルで通信します。エンジンは3D空間での距離に基づいて関心領域（AOI）と接続先を管理します。
 
+## どのパッケージを使うか
+
+MistLibが初めてなら、まずUnityなしで試してください。[MistLibのサイト](https://tik-choco-lab.github.io/mistlib/)で
+概要を確認でき、mistlib-examplesの[5分チュートリアル](https://github.com/tik-choco-lab/mistlib-examples/blob/main/README.ja.md#同じ-pc-の-2-つのタブでメッセージをやり取りする)では
+Python 3とブラウザーだけで、2つのタブをつないでメッセージを送り合えます。
+
+| やりたいこと | 使うもの |
+| --- | --- |
+| リリース済みエンジンを同梱した形で、UnityのデスクトップアプリにP2P通信を加える | **このパッケージ。** [インストール](#インストール)して、[Capsule Sync](#サンプル)サンプルを読み込みます。 |
+| 新しい（ベータ版の）エンジンをUnityで試す、Unityとブラウザーのデモをつなぐ、Pythonから使う | [mistlib-examples](https://github.com/tik-choco-lab/mistlib-examples/tree/main/wrappers/unity)のUnityラッパー（PythonはPythonラッパー） |
+| ブラウザーやC/C++からMistLibを使う | [mistlib](https://github.com/tik-choco-lab/mistlib)（npmパッケージとネイティブのリリース） |
+
+- ピア同士は同じエンジンバージョンでないと接続できません。このパッケージはエンジン0.7.1を同梱しています。
+  ブラウザーのチュートリアルやmistlib-examplesは新しいバージョンを使う場合があるため、組み合わせる前に確認してください。
+- どちらのUnityパッケージも名前は`com.tik-choco.mistlib`ですが、C# APIが異なります
+  （ここでは`TikChoco.MistLib.MistClient`、mistlib-examplesでは`MistLib.MistEngine`）。1つのプロジェクトには片方だけを入れてください。
+- [MistNet](https://github.com/tik-choco-lab/mistnet)は以前のUnity専用ネットワークライブラリです。
+  独自のAPIを持つ別プロジェクトで、MistLibのラッパーではありません。新しいプロジェクトはMistLibで始めてください。
+
 ## 開発状況
 
 このパッケージは**実験段階**です。0.7.1のネイティブABIにはシャットダウンと

@@ -8,12 +8,29 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 
 </div>
 
-Maintainers: see [RELEASING.md](RELEASING.md) for the release flow.
-
 Unity Package Manager bindings for [MistLib](https://github.com/tik-choco-lab/mistlib), with a C# API
 and bundled MistLib engine 0.7.1. The package and engine versions both use 0.7.1.
 Peers communicate through WebRTC data channels and find each other through Nostr relays. The engine
 uses 3D proximity to manage its area of interest and peer connections.
+
+## Which MistLib package?
+
+New to MistLib? Try it without Unity first: the [MistLib site](https://tik-choco-lab.github.io/mistlib/)
+gives an overview, and the [5-minute tutorial](https://github.com/tik-choco-lab/mistlib-examples#exchange-messages-in-two-tabs-on-one-computer)
+in mistlib-examples connects two browser tabs and exchanges messages using only Python 3 and a browser.
+
+| You want to | Use |
+| --- | --- |
+| Add P2P networking to a Unity desktop app with a released engine bundled | **This package.** [Install](#install) it, then import the [Capsule Sync](#samples) sample. |
+| Try a newer (beta) engine in Unity, connect Unity to the browser demos, or use Python | The Unity wrapper in [mistlib-examples](https://github.com/tik-choco-lab/mistlib-examples/tree/main/wrappers/unity) (Python: its Python wrapper) |
+| Use MistLib in a browser or from C/C++ | [mistlib](https://github.com/tik-choco-lab/mistlib) (npm package and native releases) |
+
+- Peers connect only when they run the same engine version. This package bundles engine 0.7.1;
+  the browser tutorial and mistlib-examples may use a newer version. Check before mixing them.
+- Both Unity packages are named `com.tik-choco.mistlib` but have different C# APIs
+  (`TikChoco.MistLib.MistClient` here, `MistLib.MistEngine` in mistlib-examples). Install only one per project.
+- [MistNet](https://github.com/tik-choco-lab/mistnet) is the earlier Unity-only networking library.
+  It is a separate project with its own API, not a MistLib wrapper. Start new projects with MistLib.
 
 ## Status
 
@@ -201,3 +218,7 @@ the package structure, matching version declarations, native exports, and all th
 The managed Unity bindings, samples, and documentation are **Apache-2.0**. The MistLib native engine is
 **MPL-2.0**; its dependencies have their own licenses. See [LICENSE.md](LICENSE.md),
 [LICENSES](Packages/com.tik-choco.mistlib/LICENSES), and [Third Party Notices](Packages/com.tik-choco.mistlib/Third%20Party%20Notices.md).
+
+## Maintainers
+
+See [RELEASING.md](RELEASING.md) for the release flow.

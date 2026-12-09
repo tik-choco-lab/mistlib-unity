@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Docs: added a "Which MistLib package?" guide to the READMEs (browser tutorial first, this package vs.
+  the mistlib-examples Unity wrapper vs. mistlib, engine-version matching, and MistNet as a separate
+  earlier library). Moved the maintainer note to the end of the English README.
+
 ## [0.7.1] - 2026-10-26
 
 - Require exactly MistLib engine 0.7.1; the package version matches the engine version.

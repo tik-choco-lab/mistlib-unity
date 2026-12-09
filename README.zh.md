@@ -12,6 +12,24 @@
 提供 C# API 并捆绑 MistLib 引擎 0.7.1；包版本和引擎版本均为 0.7.1。节点通过 Nostr 中继发现彼此，通过 WebRTC 数据通道通信。
 引擎根据 3D 空间中的距离管理兴趣区域（AOI）和节点连接。
 
+## 选择哪个包
+
+初次使用 MistLib 时，建议先在不使用 Unity 的情况下试用：[MistLib 网站](https://tik-choco-lab.github.io/mistlib/)提供概览，
+mistlib-examples 的[五分钟教程](https://github.com/tik-choco-lab/mistlib-examples/blob/main/README.zh-CN.md#在同一台电脑的两个标签页中收发消息)只需 Python 3 和浏览器，即可连接两个标签页并互发消息。
+
+| 目的 | 使用 |
+| --- | --- |
+| 为 Unity 桌面应用添加 P2P 网络，并捆绑已发布的引擎 | **本包。** [安装](#安装)后导入 [Capsule Sync](#示例) 示例。 |
+| 在 Unity 中试用较新的（测试版）引擎，将 Unity 与浏览器演示连接，或使用 Python | [mistlib-examples](https://github.com/tik-choco-lab/mistlib-examples/tree/main/wrappers/unity) 中的 Unity 封装（Python 用 Python 封装） |
+| 在浏览器中或通过 C/C++ 使用 MistLib | [mistlib](https://github.com/tik-choco-lab/mistlib)（npm 包和原生发布版） |
+
+- 只有运行相同引擎版本的节点才能互相连接。本包捆绑引擎 0.7.1；浏览器教程和 mistlib-examples
+  可能使用更新的版本，混用前请先确认。
+- 两个 Unity 包的名称都是 `com.tik-choco.mistlib`，但 C# API 不同（本包为 `TikChoco.MistLib.MistClient`，
+  mistlib-examples 为 `MistLib.MistEngine`）。每个项目只安装其中一个。
+- [MistNet](https://github.com/tik-choco-lab/mistnet) 是早期仅支持 Unity 的网络库，是拥有独立 API 的另一个项目，
+  并非 MistLib 的封装。新项目请从 MistLib 开始。
+
 ## 开发状态
 
 此包处于**实验阶段**。0.7.1 原生 ABI 没有关闭运行时或注销回调的函数。
