@@ -23,6 +23,8 @@ const { values: opt } = parseArgs({ options: {
 const TRIALS = Number(opt.trials);
 const TIMEOUT = Number(opt.timeout) * 1000;
 const SCENARIOS = opt.scenarios.split(',');
+// 'reconnect' runs all of these; each can also be named on its own.
+const RECONNECT = ['kill-only', 'kill-same-id', 'kill-new-id', 'reinit-new-id'];
 const METHODS = ['ReliableOrdered', 'UnreliableOrdered', 'Unreliable', 'ReliableUnordered'];
 const COUNT = 200;
 const HELLO_METHOD = Number(process.env.EVAL_HELLO_METHOD ?? 3); // ReliableUnordered
@@ -410,8 +412,11 @@ const pairs = opt.pairs.split(',').filter((pair) => {
     fs.copyFileSync(path.join(dir, 'MistEvalPeer.csproj.template'), path.join(dir, 'MistEvalPeer.csproj'));
     const build = spawnSync(path.join(CACHE, 'dotnet/dotnet'), ['build', '-c', 'Release', path.join(dir, 'MistEvalPeer.csproj')],
       { encoding: 'utf8', env: { ...process.env, DOTNET_CLI_HOME: CACHE, NUGET_PACKAGES: path.join(CACHE, 'nuget'), DOTNET_CLI_TELEMETRY_OPTOUT: '1' } });
-    if (build.status !== 0) {
-      data.notRun.push(`${pair}: .NET build unavailable or failed: ${build.error?.message ?? build.stdout.slice(-1500)}`);
+    // Without a NuGet restore (blocked in some sandboxes), compile with csc directly.
+    const fallback = build.status === 0 ? build
+      : spawnSync('bash', [path.join(dir, 'build-csc.sh')], { encoding: 'utf8' });
+    if (fallback.status !== 0) {
+      data.notRun.push(`${pair}: .NET build unavailable or failed: ${build.error?.message ?? build.stdout.slice(-1500)} / csc: ${fallback.stdout.slice(-500)}${fallback.stderr.slice(-500)}`);
       return false;
     }
   }
@@ -462,8 +467,8 @@ for (const pair of pairs) {
         return result.ok ? { ...result, metrics: {}, messages: await messages(a, b, room) } : result;
       });
     }
-    if (SCENARIOS.includes('reconnect')) {
-      for (const variant of ['kill-only', 'kill-same-id', 'kill-new-id', 'reinit-new-id']) {
+    for (const variant of RECONNECT) {
+      if (SCENARIOS.includes('reconnect') || SCENARIOS.includes(variant)) {
         await trial(pair, variant, i, (peers) => reconnect(types, variant, peers));
       }
     }

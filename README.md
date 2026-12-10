@@ -31,6 +31,11 @@ in mistlib-examples connects two browser tabs and exchanges messages using only 
   [COMPATIBILITY.md](COMPATIBILITY.md) for the version list and what has been checked.
 - Both Unity packages are named `com.tik-choco.mistlib` but have different C# APIs
   (`TikChoco.MistLib.MistClient` here, `MistLib.MistEngine` in mistlib-examples). Install only one per project.
+- The hosted browser tutorial and demos load engine 0.8.0-beta.6, so they are not a supported partner
+  for this package. To test this package against a browser, use `eval/browser_peer.html`, which loads
+  engine 0.7.1 (see [Check your setup](#check-your-setup)).
+- AI coding agents: [`skills/mistlib-unity/SKILL.md`](skills/mistlib-unity/SKILL.md) is an Agent Skill
+  with the same route choice, integration rules, and checks as this README.
 - [MistNet](https://github.com/tik-choco-lab/mistnet) is the earlier Unity-only networking library.
   It is a separate project with its own API, not a MistLib wrapper. Start new projects with MistLib.
 
@@ -242,6 +247,29 @@ Keep real invite codes, TURN credentials, and private keys out of source control
 resolved configuration. **Copy Effective Config JSON** on `MistRuntimeHost` copies it into a serialized
 Inspector field; remove credentials before saving or sharing the scene or prefab. Credentials embedded
 in a distributed Unity player can be extracted, even when kept out of this repository.
+
+## Check your setup
+
+Two separate checks, both on one computer with the loopback relay and no external services. Passing
+one says nothing about the other.
+
+| Check | Passes when | Steps |
+| --- | --- | --- |
+| A. First exchange | A new Unity project with this package and the Basic Room sample (**Reply To Messages** on) joins the room of `eval/browser_peer.html`, both sides report `PeerConnected`, and a message from the page comes back as `Unity got: <text>` | [check A](skills/mistlib-unity/references/check-a-first-exchange.md) |
+| B. Play Mode repetition | With the page left open, later Play Mode sessions in the same Editor, with and without domain reload, get a new node ID, connect, and complete the round trip, with no warnings | [check B](skills/mistlib-unity/references/check-b-play-mode.md) |
+
+Neither check has been run in a Unity Editor yet ([verified scope](COMPATIBILITY.md)). These commands
+check the parts that do not need Unity:
+
+```sh
+just check                # package layout, native checksums, secret scan, docs consistency
+just compile-check        # runtime, samples, and README C# snippets against a UnityEngine stub
+just check-browser-page   # browser_peer.html with a native 0.7.1 peer that replies like Basic Room
+```
+
+In check B, a page that stays joined sometimes stops connecting to the next session's node ID. A fresh
+page connects at once, and **Leave** then **Join** in the page recovers it
+([known issue](COMPATIBILITY.md#known-issue-an-open-browser-page-stops-connecting-to-new-sessions)).
 
 ## Native engine and license
 

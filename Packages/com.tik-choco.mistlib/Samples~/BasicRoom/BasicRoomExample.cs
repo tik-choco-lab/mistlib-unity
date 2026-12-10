@@ -11,6 +11,11 @@ namespace TikChoco.MistLib.Samples
         [SerializeField] private string roomId = "lobby";
         [Tooltip("Leave empty to run on the engine defaults. Only the keys you set are overridden.")]
         [SerializeField, TextArea(6, 20)] private string configJson;
+        [Tooltip("Reply to each received message's sender with \"Unity got: <text>\".")]
+        [SerializeField] private bool replyToMessages = false;
+
+        private const string ReplyPrefix = "Unity got: ";
+        private const int LoggedTextLimit = 200;
 
         private MistClient client;
 
@@ -61,7 +66,7 @@ namespace TikChoco.MistLib.Samples
             client?.LeaveAllRooms();
         }
 
-        private static void OnMistEvent(MistEvent item)
+        private void OnMistEvent(MistEvent item)
         {
             switch (item.Type)
             {
@@ -74,9 +79,38 @@ namespace TikChoco.MistLib.Samples
                 case MistEventType.RoomLeft:
                     Debug.Log($"MistLib room left: {item.RoomId}");
                     return;
+                case MistEventType.PeerConnected:
+                    Debug.Log($"MistLib peer connected: {item.FromNodeId} (room {item.RoomId})");
+                    return;
+                case MistEventType.PeerDisconnected:
+                    Debug.Log($"MistLib peer disconnected: {item.FromNodeId} (room {item.RoomId})");
+                    return;
+                case MistEventType.Raw:
+                    OnMistMessage(item);
+                    return;
             }
 
             Debug.Log($"MistLib event={item.Type} room={item.RoomId} from={item.FromNodeId} bytes={item.Data.Length}");
+        }
+
+        private void OnMistMessage(MistEvent item)
+        {
+            var text = Encoding.UTF8.GetString(item.Data);
+            var shown = text.Length <= LoggedTextLimit ? text : text.Substring(0, LoggedTextLimit) + "...";
+            Debug.Log($"MistLib event={item.Type} room={item.RoomId} from={item.FromNodeId} text={shown}");
+
+            // Replies are not answered, so two copies with this option on do not echo forever.
+            if (!replyToMessages || string.IsNullOrEmpty(item.FromNodeId) ||
+                text.StartsWith(ReplyPrefix, System.StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            client?.SendMessage(
+                item.FromNodeId,
+                Encoding.UTF8.GetBytes(ReplyPrefix + text),
+                MistDeliveryMethod.ReliableUnordered,
+                item.RoomId);
         }
 
         private static void OnMistLog(MistLogEvent item)

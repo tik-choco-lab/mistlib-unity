@@ -12,8 +12,12 @@ validate:
 scan:
     ./scripts/scan-secrets.sh
 
+# Check that the READMEs (en/ja/zh) and the Agent Skill agree with each other and the package.
+docs:
+    node scripts/check-docs.mjs
+
 # Run all release checks.
-check: validate scan
+check: validate scan docs
 
 # Show package, engine, tags, and the latest published engine release.
 status:
@@ -30,3 +34,11 @@ release version *args:
 # Run the isolated loopback connection evaluation (see eval/README.md); passes options to run.mjs.
 eval *args:
     cd eval && npm ci --no-audit --no-fund && node run.mjs "$@"
+
+# Check browser_peer.html against a replying native peer on loopback; accepts --chromium-mdns.
+check-browser-page *args:
+    cd eval && npm ci --no-audit --no-fund && node check-browser-page.mjs "$@"
+
+# Compile the package runtime and samples against the UnityEngine stub (needs eval/.cache/dotnet).
+compile-check:
+    bash eval/compile-check.sh

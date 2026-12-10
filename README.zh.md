@@ -28,6 +28,10 @@ mistlib-examples 的[五分钟教程](https://github.com/tik-choco-lab/mistlib-e
   版本列表和已验证范围请参阅 [COMPATIBILITY.md](COMPATIBILITY.md)（英文）。
 - 两个 Unity 包的名称都是 `com.tik-choco.mistlib`，但 C# API 不同（本包为 `TikChoco.MistLib.MistClient`，
   mistlib-examples 为 `MistLib.MistEngine`）。每个项目只安装其中一个。
+- 在线的浏览器教程和演示加载引擎 0.8.0-beta.6，因此不是本包受支持的连接对象。要将本包与浏览器一起验证，
+  请使用加载引擎 0.7.1 的 `eval/browser_peer.html`（参见[检查设置](#检查设置)）。
+- 面向 AI 编程代理的 Agent Skill 位于 [`skills/mistlib-unity/SKILL.md`](skills/mistlib-unity/SKILL.md)，
+  其中的包选择、集成规则和检查步骤与本 README 一致。
 - [MistNet](https://github.com/tik-choco-lab/mistnet) 是早期仅支持 Unity 的网络库，是拥有独立 API 的另一个项目，
   并非 MistLib 的封装。新项目请从 MistLib 开始。
 
@@ -135,7 +139,22 @@ public sealed class RoomExample : MonoBehaviour
 `PeerConnected`（2），将 `Leave` 重命名为 `PeerDisconnected`（3），以区分节点连接与房间生命周期，
 不保留兼容别名。`AreaOfInterest*` 的名称和值保持不变。
 新增 `RoomJoined`（10）、`RoomJoinFailed`（11）和 `RoomLeft`（12）。
-完整代码及负载表见[英文版](README.md#events-in-engine-071)。
+
+| 代码 | `MistEventType` | `FromNodeId` / `Data` |
+| --- | --- | --- |
+| 0 | `Raw` | 发送方 / 应用字节 |
+| 1 | `Overlay` | 发送方 / overlay 应用字节（调试用） |
+| 2 | `PeerConnected` | 节点 / UTF-8 `joined` |
+| 3 | `PeerDisconnected` | 节点 / UTF-8 `left` |
+| 4 | `Neighbors` | 合成的 `rust` / 节点数组 JSON |
+| 5 | `AreaOfInterestEntered` | 节点 / UTF-8 `entered` |
+| 6 | `AreaOfInterestLeft` | 节点 / UTF-8 `left` |
+| 7 | `NodePositionUpdated` | 节点 / JSON `{"x":..,"y":..,"z":..}`，即使没有移动也在每次 AOI tick 发送 |
+| 8 | `AreaOfInterestNodes` | 合成的 `rust` / AOI 节点数组 JSON |
+| 9 | `AllConnectionsLost` | 本地节点 / JSON `{"reason":"allConnectionsLost","connectedCount":0}` |
+| 10 | `RoomJoined` | 空 / 空字节 |
+| 11 | `RoomJoinFailed` | 空 / UTF-8 失败或取消原因 |
+| 12 | `RoomLeft` | 空 / 空字节 |
 
 每个事件都通过 `RoomId` 标识房间。房间事件的 `FromNodeId` 为空。
 `Initialize` 启动加入流程，应通过 `RoomJoined` 确认就绪；失败或启动取消通过 `RoomJoinFailed`
@@ -143,7 +162,7 @@ public sealed class RoomExample : MonoBehaviour
 节点连接、断开与 AOI 进入、离开的负载分别为固定字符串 `joined`、`left`、`entered`、`left`。
 `NodePositionUpdated`（7）在每次 AOI tick 发送位置 JSON。
 `AllConnectionsLost`（9）在已有连接的会话变为空时通知一次，重新连接后可再次触发；
-初始空房间或显式退出不会触发。100/101 属于独立的 wasm 媒体回调，本原生包装器不公开这些事件。
+初始空房间或显式退出不会触发。100/101 属于独立的 wasm 媒体回调（`TrackAdded`/`TrackRemoved`），本原生包装器不公开这些事件。
 
 ## 示例
 
@@ -206,6 +225,27 @@ ConfigJson = "{\"signaling\":{\"mode\":\"nostr\",\"nostr\":{\"relays\":[\"ws://1
 `MistRuntimeHost` 的 **Copy Effective Config JSON** 会将配置复制到可序列化的 Inspector 字段。
 保存或分享场景和 Prefab 前，请移除凭据。即使没有提交到此仓库，嵌入已分发 Unity Player 的凭据仍可被提取。
 
+## 检查设置
+
+检查分为两项，都在一台电脑上使用回环中继完成，不依赖外部服务。通过其中一项并不能说明另一项的结果。
+
+| 检查 | 通过条件 | 步骤 |
+| --- | --- | --- |
+| A. 首次交换 | 安装本包和 Basic Room 示例（开启 **Reply To Messages**）的新 Unity 项目加入 `eval/browser_peer.html` 的房间，双方都报告 `PeerConnected`，页面发送的消息以 `Unity got: <text>` 返回 | [检查 A](skills/mistlib-unity/references/check-a-first-exchange.md)（英文） |
+| B. 重复进入 Play Mode | 保持页面打开，在同一个 Editor 中之后的 Play Mode 会话（启用和禁用域重载）每次都使用新的节点 ID 连接并完成往返，且没有警告 | [检查 B](skills/mistlib-unity/references/check-b-play-mode.md)（英文） |
+
+这两项检查尚未在 Unity Editor 中运行（[已验证范围](COMPATIBILITY.md)）。不需要 Unity 的部分可用以下命令检查：
+
+```sh
+just check                # package layout, native checksums, secret scan, docs consistency
+just compile-check        # runtime, samples, and README C# snippets against a UnityEngine stub
+just check-browser-page   # browser_peer.html with a native 0.7.1 peer that replies like Basic Room
+```
+
+在检查 B 中，保持加入状态的页面有时不再连接下一次会话的节点 ID。新打开的页面可以立即连接，
+在页面中依次按 **Leave** 和 **Join** 即可恢复
+（[已知问题](COMPATIBILITY.md#known-issue-an-open-browser-page-stops-connecting-to-new-sessions)）。
+
 ## 原生引擎与许可证
 
 捆绑的 Linux x86_64、Windows x86_64 和 macOS ARM64 库来自官方
@@ -217,3 +257,7 @@ ConfigJson = "{\"signaling\":{\"mode\":\"nostr\",\"nostr\":{\"relays\":[\"ws://1
 Unity 托管绑定、示例和文档采用 **Apache-2.0**，MistLib 原生引擎采用 **MPL-2.0**。
 其依赖库分别适用各自的许可证。请参阅 [LICENSE.md](LICENSE.md)、[LICENSES](Packages/com.tik-choco.mistlib/LICENSES) 和
 [Third Party Notices](Packages/com.tik-choco.mistlib/Third%20Party%20Notices.md)。
+
+## 维护者
+
+发布流程见 [RELEASING.md](RELEASING.md)（英文）。

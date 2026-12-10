@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>MistLib browser counterpart</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; padding: 0 1rem; }
+  label { display: inline-block; width: 8rem; }
+  input { font: inherit; width: 22rem; max-width: 100%; }
+  button { font: inherit; margin-right: .5rem; }
+  pre { background: #f3f3f3; padding: .5rem; white-space: pre-wrap; word-break: break-all; }
+  #roundTrip { color: #060; font-weight: bold; font-size: 1.2rem; }
+</style>
+
+<h1>MistLib browser counterpart</h1>
+<p>The other side for the Basic Room sample. The room and the config below must match the Unity side.</p>
+
+<div><label for="relay">Relay URL</label><input id="relay" value="ws://127.0.0.1:7777"></div>
+<div><label for="salt">Invite salt</label><input id="salt" value="mistlib-unity-check"></div>
+<div><label for="code">Invite code</label><input id="code" value="local-1"></div>
+<div><label for="room">Room</label><input id="room" value="lobby"></div>
+<p><button id="join" disabled>Join</button><button id="leave" disabled>Leave</button></p>
+<p><label for="text">Message</label><input id="text" value="hello from the browser"> <button id="send" disabled>Send</button></p>
+<div id="roundTrip"></div>
+
+<h2>Config</h2>
+<pre id="config"></pre>
+
+<h2>Status</h2>
+<div>Engine version: <span id="version">loading…</span></div>
+<div>Node ID: <span id="nodeId">-</span></div>
+<div>Room: <span id="roomStatus">not joined</span></div>
+<h3>Connected peers</h3>
+<ul id="peers"></ul>
+<h3>Received messages</h3>
+<ul id="received"></ul>
+<h3>Log</h3>
+<pre id="log"></pre>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const fields = ['relay', 'salt', 'code', 'room'];
+const query = new URLSearchParams(location.search);
+for (const f of fields) if (query.has(f)) $(f).value = query.get(f);
+
+// Read by automation (check-browser-page.mjs).
+const state = window.mistCheck = {
+  version: '', nodeId: '', joined: false, peers: [], received: [], roundTrip: false,
+  roundTrips: [], peerEvents: [], effectiveConfig: null, error: '',
+};
+const peers = new Map(); // node id -> connected-at time
+const sent = new Set();
+let active = false; // between Join and Leave
+let room = '';
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const time = () => new Date().toLocaleTimeString(undefined, { hour12: false, fractionalSecondDigits: 3 });
+
+const buildConfig = () => ({
+  signaling: { mode: 'nostr', nostr: {
+    relays: [$('relay').value.trim()], inviteSalt: $('salt').value, inviteCode: $('code').value } },
+  iceServers: [],
+});
+const showConfig = () => { $('config').textContent = JSON.stringify(buildConfig()); };
+for (const f of fields) $(f).addEventListener('input', showConfig);
+showConfig();
+
+function log(line) { $('log').textContent += `${time()} ${line}\n`; }
+function fail(message) { state.error = message; $('roomStatus').textContent = message; log(message); }
+
+function render() {
+  state.peers = [...peers.keys()];
+  $('peers').replaceChildren(...[...peers].map(([id, since]) => {
+    const li = document.createElement('li');
+    li.textContent = `${id} (connected ${since})`;
+    return li;
+  }));
+  $('join').disabled = active || !state.version;
+  $('leave').disabled = !active;
+  $('send').disabled = !active || peers.size === 0;
+  for (const f of fields) $(f).disabled = active;
+}
+
+function onEvent(kind, from, payload, eventRoom) {
+  const text = () => decoder.decode(payload instanceof Uint8Array ? payload : new Uint8Array(payload ?? []));
+  if (kind === 10 || kind === 11 || kind === 12) {
+    if (eventRoom !== room) return;
+    if (kind === 10) { state.joined = true; $('roomStatus').textContent = `RoomJoined: ${eventRoom}`; log(`RoomJoined ${eventRoom}`); }
+    if (kind === 11) { state.joined = false; fail(`RoomJoinFailed: ${eventRoom}: ${text()}`); }
+    if (kind === 12) { state.joined = false; $('roomStatus').textContent = `RoomLeft: ${eventRoom}`; log(`RoomLeft ${eventRoom}`); }
+  } else if (!active) {
+    return;
+  } else if (kind === 2 || kind === 3) {
+    if (kind === 2) peers.set(from, time()); else peers.delete(from);
+    state.peerEvents.push({ type: kind === 2 ? 'connected' : 'disconnected', id: from, t: Date.now() });
+    log(`${kind === 2 ? 'PeerConnected' : 'PeerDisconnected'} ${from}`);
+  } else if (kind === 0) {
+    const message = text();
+    state.received.push({ from, text: message, t: Date.now() });
+    const li = document.createElement('li');
+    li.textContent = `${time()} ${from}: ${message}`;
+    $('received').append(li);
+    const prefix = 'Unity got: ';
+    if (message.startsWith(prefix) && sent.has(message.slice(prefix.length))) {
+      state.roundTrip = true;
+      state.roundTrips.push(message.slice(prefix.length));
+      $('roundTrip').textContent = `Round trip complete: "${message.slice(prefix.length)}" came back from ${from}`;
+    }
+  }
+  render();
+}
+
+let mist;
+$('join').addEventListener('click', () => {
+  // As in web_peer.html's reinit with a new ID: register the callback again, then init and join.
+  const random = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  state.nodeId = `web-${random}`;
+  state.joined = state.roundTrip = false;
+  state.error = '';
+  sent.clear();
+  peers.clear();
+  room = $('room').value.trim();
+  $('roundTrip').textContent = '';
+  $('nodeId').textContent = state.nodeId;
+  showConfig();
+  if (!room) return fail('Room is empty.');
+  try {
+    mist.register_event_callback(onEvent);
+    if (!mist.init_with_config(state.nodeId, JSON.stringify(buildConfig()))) return fail('init_with_config rejected the config.');
+    state.effectiveConfig = JSON.parse(mist.get_config());
+    active = true;
+    $('roomStatus').textContent = `joining ${room}…`;
+    log(`join ${room} as ${state.nodeId}`);
+    mist.join_room(room);
+  } catch (e) {
+    fail(`join failed: ${e.message ?? e}`);
+  }
+  render();
+});
+
+$('leave').addEventListener('click', () => {
+  active = false;
+  state.joined = false;
+  peers.clear();
+  log('leave all rooms');
+  mist.leave_all_rooms();
+  render();
+});
+
+function send() {
+  const message = $('text').value;
+  if ($('send').disabled || !message) return;
+  sent.add(message);
+  try {
+    mist.send_message_in_room(room, '', encoder.encode(message), 3); // ReliableUnordered, to the room
+    log(`sent: ${message}`);
+  } catch (e) {
+    fail(`send failed: ${e.message ?? e}`);
+  }
+}
+$('send').addEventListener('click', send);
+$('text').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+
+try {
+  mist = await import('./node_modules/@tik-choco/mistlib/mistlib_wasm.js');
+  await mist.default();
+  state.version = mist.get_version();
+  $('version').textContent = state.version;
+} catch (e) {
+  fail(`engine did not load (run "npm ci" in eval/): ${e.message ?? e}`);
+}
+render();
+</script>
+</html>

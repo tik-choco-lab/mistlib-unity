@@ -17,6 +17,14 @@ every room. `Dispose()` also leaves every room when the component is destroyed.
 before initialization. After initialization, the same information is on `client.NativeVersion` and
 `client.NativeBuildInfoJson`. Use `GetConfigJson()` to inspect effective settings without logging them.
 
+The Console logs `PeerConnected` and `PeerDisconnected` with the peer ID, and shows each received
+message as UTF-8 text (the first 200 characters).
+
+Enable **Reply To Messages** (`replyToMessages`, off by default) to answer every received message: the
+sample sends `Unity got: <text>` back to the sender with `ReliableUnordered`. Messages that already
+start with `Unity got: ` are not answered, so two replying copies do not echo each other forever. Use
+it to check a round trip with another peer, such as a browser page in the same room.
+
 Fill in `configJson` only to change a default. Set `signaling.nostr.relays` together with your own
 `inviteSalt` and `inviteCode` to give the deployment its own discovery scope — the engine refuses the
 built-in placeholder invite as soon as a configuration names public relays. Do not commit real

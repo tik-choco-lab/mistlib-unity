@@ -3,9 +3,12 @@
 
 Usage: native_peer.py <path/to/libmistlib.so>
 
-Commands: {"cmd":"info"} {"cmd":"init","nodeId":..,"config":{..}} {"cmd":"join","room":..}
+Commands: {"cmd":"info"} {"cmd":"init","nodeId":..,"config":{..},"reply":false} {"cmd":"join","room":..}
 {"cmd":"burst","target":..,"method":0..3,"count":..,"intervalMs":..,"phase":..}
 {"cmd":"hello","target":..,"tag":..} {"cmd":"stats","phase":..} {"cmd":"leave"} {"cmd":"quit"}
+
+With "reply" true, each Raw message is answered to its sender with "Unity got: <text>"
+(ReliableUnordered), like Samples~/BasicRoom with replyToMessages on.
 
 The event callback only copies into a queue; the library is never re-entered from it.
 Timestamps are CLOCK_REALTIME milliseconds, shared by all peers on this one machine.
@@ -86,12 +89,25 @@ def send(lib, target, obj, method, room=""):
         lib.send_message(t, len(t), d, len(d), method)
 
 
-def handle_item(item):
+reply = False  # replyToMessages of Samples~/BasicRoom, set by the init command
+
+
+def handle_item(lib, item):
     if item[0] == "log":
         emit({"ev": "log", "t": item[1], "level": item[2], "msg": item[3].decode(errors="replace")})
         return
     _, t, kind, room, frm, data = item
     if kind == 0:  # Raw application message
+        if reply:
+            text = data.decode(errors="replace")
+            if frm and not text.startswith("Unity got: "):
+                answer = ("Unity got: " + text).encode()
+                if room:
+                    lib.send_message_in_room(room, len(room), frm, len(frm), answer, len(answer), 3)
+                else:
+                    lib.send_message(frm, len(frm), answer, len(answer), 3)
+                emit({"ev": "replied", "t": t, "to": frm.decode(), "text": text[:300]})
+            return
         try:
             msg = json.loads(data)
         except ValueError:
@@ -128,6 +144,7 @@ def stats(phase):
 
 
 def main():
+    global reply
     lib = load(sys.argv[1])
 
     def reader():
@@ -153,11 +170,12 @@ def main():
         except queue.Empty:
             item = None
         if item and item[0] != "cmd":
-            handle_item(item)
+            handle_item(lib, item)
         elif item:
             c = json.loads(item[1])
             name = c["cmd"]
             if name == "init":
+                reply = bool(c.get("reply"))
                 register()  # replay of Unity Play Mode: register again before init
                 node, cfg = c["nodeId"].encode(), json.dumps(c["config"]).encode()
                 ok = lib.init_with_config(node, len(node), cfg, len(cfg))

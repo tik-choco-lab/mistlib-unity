@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Added the Agent Skill `skills/mistlib-unity` (outside the package): route choice between this package
+  and the mistlib-examples wrapper, integration rules, and two separate checks, A (a clean project's
+  first exchange with a browser) and B (repeated Play Mode sessions). The READMEs (en/ja/zh) gained a
+  "Check your setup" section, and the Japanese and Chinese READMEs now carry the full event table and
+  the maintainer note. `scripts/check-docs.mjs` (in CI and `just check`) keeps the READMEs and the skill
+  in agreement.
+- Added `eval/browser_peer.html` (a browser peer on engine 0.7.1 for checks A and B),
+  `eval/check-browser-page.mjs` (its automated proxy), and `eval/compile-check.sh` (runtime, samples,
+  and README C# snippets against the UnityEngine stub).
+- Docs: `COMPATIBILITY.md` records a known issue: a browser page that stays joined while the other peer
+  re-initializes repeatedly sometimes stops connecting to the new node ID (engines 0.7.1 and
+  0.8.0-beta.6); **Leave** then **Join** in the page recovers it.
+- Basic Room sample: added **Reply To Messages** (off by default), which answers the sender with
+  `Unity got: <text>`. Received messages are now logged as UTF-8 text, and peer connect and disconnect
+  are logged with the peer ID.
 - Docs: added the isolated connection evaluation of 2026-12-10 to `COMPATIBILITY.md` (first connection,
   message exchange, and reconnection between native, browser, and mixed peers on engine 0.7.1, on one
   machine over loopback). The READMEs now say to send to a peer only after its `PeerConnected`: in the

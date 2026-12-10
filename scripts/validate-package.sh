@@ -111,7 +111,8 @@ for (const item of ['package.json', ...fs.readdirSync('.').filter(name => name.e
 
 function checkMarkdown(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    if (entry.name === '.git' || entry.name === 'node_modules' || entry.name === 'dist') continue;
+    if (entry.name === '.git' || entry.name === 'node_modules' || entry.name === 'dist' ||
+        entry.name === '.cache' || entry.name === 'results') continue; // local, gitignored eval output
     const item = path.join(directory, entry.name);
     if (entry.isDirectory()) checkMarkdown(item);
     else if (entry.name.endsWith('.md')) {

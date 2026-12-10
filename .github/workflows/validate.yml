@@ -19,3 +19,4 @@ jobs:
           node-version: 24
       - run: bash scripts/scan-secrets.sh
       - run: bash scripts/validate-package.sh
+      - run: node scripts/check-docs.mjs

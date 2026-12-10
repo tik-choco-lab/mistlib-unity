@@ -47,7 +47,8 @@ means in practice:
 | --- | --- |
 | Run the same process again: `init_with_config` → join → `leave_all_rooms` → `init_with_config` again (new or same node ID) → join | **Checked** at the native level (0.7.1, Linux x86_64, 2026-12-10): three runs in one process, each with `RoomJoined` and `PeerConnected`. Each run's broadcasts reached a peer in another process with `ReliableOrdered` (0), `UnreliableOrdered` (1), and `Unreliable` (2); with `Unreliable` the peer's broadcasts also arrived in every run. The peer saw `PeerDisconnected` and then `PeerConnected` again for each restart. |
 | No callbacks after `leave_all_rooms` | **Checked** at the native level: after `RoomLeft`, no further callback fired for 20 s while the remote peer kept sending. |
-| Unity Editor, Play Mode entered more than once, with or without domain reload | **Not verified.** No Unity Editor was available for this check. If a node stops producing events, restart the Editor (and any Multiplayer Play Mode virtual players). |
+| Unity Editor, Play Mode entered more than once, with or without domain reload | **Not verified.** No Unity Editor was available for this check. If a node stops producing events, restart the Editor (and any Multiplayer Play Mode virtual players). The procedure to run is [check B](skills/mistlib-unity/references/check-b-play-mode.md). |
+| A browser page stays joined while the other peer re-initializes in the same process again and again | **Known issue**, see [below](#known-issue-an-open-browser-page-stops-connecting-to-new-sessions). |
 
 The native results above are why `MistClient` leaves all rooms before Unity reloads scripts.
 Starting with the next package release, the Editor also disposes a client that is still
@@ -119,16 +120,65 @@ What this means for a first connection:
 
 **Not verified by this evaluation:**
 
-- The Unity Editor and Unity players (Mono or IL2CPP). The `MistClient` C# layer was not run either:
-  `eval/csharp` compiles it on .NET, but the .NET SDK could not be installed in the evaluation
-  environment.
+- The Unity Editor and Unity players (Mono or IL2CPP). The `MistClient` C# layer was not run in this
+  evaluation because the .NET SDK could not be installed then. A later spot check on 2026-12-10 ran it
+  on .NET 8 (not Unity) as `csharp-native`, 3 trials per row, peer b being the C# peer: first
+  connection 3/3 (`PeerConnected` median 193 ms, both ways 202 ms), and `Dispose()` followed by a new
+  `MistClient` initialized with a new node ID in the same process 3/3 (`PeerConnected` 64 ms, both
+  ways 255 ms, survivor's `PeerDisconnected` 52 ms).
 - Windows, macOS, and any second device. Peers on one LAN, behind home NATs, on mobile or CGNAT
   networks, or with UDP blocked were not tested, nor were STUN, TURN, packet loss, relay outages,
   more than two peers, long sessions, storage, and media.
+
+## Unity checks A and B
+
+The READMEs and the [Agent Skill](skills/mistlib-unity/SKILL.md) define two separate checks:
+[A](skills/mistlib-unity/references/check-a-first-exchange.md), a clean Unity project's first message
+round trip with `eval/browser_peer.html`, and [B](skills/mistlib-unity/references/check-b-play-mode.md),
+repeated Play Mode sessions in one Editor with that page left open.
+
+| Check | Status |
+| --- | --- |
+| A in a Unity Editor | **Not run.** No Unity Editor was available. |
+| B in a Unity Editor | **Not run.** No Unity Editor was available. |
+| Proxy for A and B without Unity: `eval/check-browser-page.mjs` (page in headless Chromium 159, native 0.7.1 peer replying like Basic Room, same-process re-initialization three times) | **Checked** 2026-12-10, Linux x86_64, loopback only: first round trip and three re-initializations passed in every run; some runs hit the known issue below and passed after the page's Leave and Join. |
+
+Add a row here only from a filled-in record of a real run.
+
+## Known issue: an open browser page stops connecting to new sessions
+
+**Checked (2026-12-10, Linux x86_64, loopback relay, `iceServers: []`, headless Chromium 159).** A
+browser page stayed joined while a native peer in one process repeatedly left all rooms, registered its
+callbacks, initialized with a new node ID, and joined again, the call order of repeated Play Mode
+sessions. Sessions followed each other within about a second unless noted.
+
+| Engines | Sessions | Page never reported `PeerConnected` for the new node ID |
+| --- | --- | --- |
+| 0.7.1 (native and wasm) | 98 | 20 (first stall at session 2–6) |
+| 0.7.1, 5 s pause between sessions | 5 | 2 |
+| 0.8.0-beta.6 (native and wasm) | 14 | 3 |
+
+- In a stall, the native peer reported `RoomJoined` but neither side reported `PeerConnected`. Waits of
+  30 s, and in four cases 90 s, did not end it.
+- The stalled peer was the page: a second, fresh page connected to the same native session at once
+  (1 of 1), and **Leave** then **Join** in the stalled page (new node ID) connected in 0.5–1.6 s
+  (11 of 11).
+- With a native peer staying in the room instead of the page, 10 consecutive re-initializations all
+  connected (62–3463 ms).
+
+What it means for Unity: in check B, the open browser tab may stop seeing new Play Mode sessions.
+This is not a Unity Editor measurement, and public relays and other browsers were not tried. Record a
+stall as this issue, recover with **Leave** and **Join** in the page, and treat it as a Unity failure
+only if a fresh page cannot connect either. `node check-browser-page.mjs` reports stalls and recovers
+them the same way; `--strict` makes a stall fail.
 
 ## Package checks
 
 `bash scripts/validate-package.sh` checks the package layout, version declarations, native exports,
 and the three SHA-256 checksums. `scripts/scan-secrets.sh` scans files and native binary strings.
-Both passed on 2026-12-10. The NUnit tests in `Tests/Editor` run only inside Unity. They were not
-run for this page.
+Both passed on 2026-12-10. `node scripts/check-docs.mjs` checks that the three READMEs and the Agent
+Skill agree on versions, links, code, and API names; it passed on 2026-12-10. `bash eval/compile-check.sh`
+compiled the runtime (with and without `UNITY_EDITOR`), both samples, and the C# snippets in the
+READMEs and the skill against `eval/csharp/UnityStub.cs` with the C# compiler of .NET SDK 8.0.428
+(C# 9, .NET Standard 2.1) on 2026-12-10. That is not a Unity compile. The NUnit tests in
+`Tests/Editor` run only inside Unity. They were not run for this page.

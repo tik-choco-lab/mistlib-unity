@@ -29,6 +29,11 @@ Python 3とブラウザーだけで、2つのタブをつないでメッセー�
   接続できましたが、異なるバージョンの組み合わせは保証しません。対応版の一覧と確認済みの範囲は[COMPATIBILITY.md](COMPATIBILITY.md)（英語）を参照してください。
 - どちらのUnityパッケージも名前は`com.tik-choco.mistlib`ですが、C# APIが異なります
   （ここでは`TikChoco.MistLib.MistClient`、mistlib-examplesでは`MistLib.MistEngine`）。1つのプロジェクトには片方だけを入れてください。
+- 公開中のブラウザーチュートリアルとデモはエンジン0.8.0-beta.6を読み込むため、このパッケージの相手としてはサポート対象外です。
+  このパッケージをブラウザーと組み合わせて確かめるときは、エンジン0.7.1を読み込む`eval/browser_peer.html`を使います
+  （[セットアップの確認](#セットアップの確認)を参照）。
+- AIコーディングエージェント向けのAgent Skillとして[`skills/mistlib-unity/SKILL.md`](skills/mistlib-unity/SKILL.md)があります。
+  パッケージの選び方、組み込みのルール、確認手順はこのREADMEと同じです。
 - [MistNet](https://github.com/tik-choco-lab/mistnet)は以前のUnity専用ネットワークライブラリです。
   独自のAPIを持つ別プロジェクトで、MistLibのラッパーではありません。新しいプロジェクトはMistLibで始めてください。
 
@@ -142,7 +147,22 @@ public sealed class RoomExample : MonoBehaviour
 ライフサイクルを区別するため、`Join`を`PeerConnected`（2）、`Leave`を`PeerDisconnected`（3）へ
 改名し、互換aliasは残していません。`AreaOfInterest*`の名前と値は維持しています。
 `RoomJoined`（10）、`RoomJoinFailed`（11）、`RoomLeft`（12）を追加しました。
-全コードとペイロードの表は[英語版](README.md#events-in-engine-071)を参照してください。
+
+| コード | `MistEventType` | `FromNodeId` / `Data` |
+| --- | --- | --- |
+| 0 | `Raw` | 送信元 / アプリケーションのバイト列 |
+| 1 | `Overlay` | 送信元 / オーバーレイのアプリケーションバイト列（デバッグ用） |
+| 2 | `PeerConnected` | ピア / UTF-8 `joined` |
+| 3 | `PeerDisconnected` | ピア / UTF-8 `left` |
+| 4 | `Neighbors` | 合成された`rust` / ノード配列のJSON |
+| 5 | `AreaOfInterestEntered` | ノード / UTF-8 `entered` |
+| 6 | `AreaOfInterestLeft` | ノード / UTF-8 `left` |
+| 7 | `NodePositionUpdated` | ノード / JSON `{"x":..,"y":..,"z":..}`。移動がなくてもAOIのtickごとに通知 |
+| 8 | `AreaOfInterestNodes` | 合成された`rust` / AOIノード配列のJSON |
+| 9 | `AllConnectionsLost` | ローカルノード / JSON `{"reason":"allConnectionsLost","connectedCount":0}` |
+| 10 | `RoomJoined` | 空 / 空のバイト列 |
+| 11 | `RoomJoinFailed` | 空 / UTF-8の失敗またはキャンセルの理由 |
+| 12 | `RoomLeft` | 空 / 空のバイト列 |
 
 各イベントの`RoomId`でルームを識別します。ルームイベントの`FromNodeId`は空です。
 `Initialize`直後ではなく`RoomJoined`で参加完了を確認してください。参加失敗・起動キャンセルは
@@ -150,7 +170,7 @@ public sealed class RoomExample : MonoBehaviour
 ピア接続・切断とAOI入退域のペイロードは固定文字列`joined`、`left`、`entered`、`left`です。
 `NodePositionUpdated`（7）はAOIのtickごとに位置JSONを通知します。
 `AllConnectionsLost`（9）は接続済みセッションが空になったとき1回通知し、再接続後に再度有効になります。
-初期空室・明示的退出では発火しません。100/101は別のwasmメディアcallback専用で、このラッパーでは公開しません。
+初期空室・明示的退出では発火しません。100/101は別のwasmメディアcallback（`TrackAdded`/`TrackRemoved`）専用で、このラッパーでは公開しません。
 
 ## サンプル
 
@@ -220,6 +240,29 @@ WebRTCのピアやネットワークサービスにはIPアドレスや接続メ
 シーンやPrefabを保存・共有する前に認証情報を除いてください。リポジトリに登録しなくても、配布するUnity
 プレイヤーに埋め込んだ認証情報は取り出せます。
 
+## セットアップの確認
+
+確認は2つに分かれています。どちらも1台のPC上でループバックのリレーを使い、外部サービスは使いません。
+片方が通っても、もう片方の結果は分かりません。
+
+| 確認 | 合格条件 | 手順 |
+| --- | --- | --- |
+| A. 初回のやり取り | このパッケージとBasic Roomサンプル（**Reply To Messages**をオン）を入れた新しいUnityプロジェクトが`eval/browser_peer.html`のルームに参加し、双方が`PeerConnected`を通知し、ページから送ったメッセージが`Unity got: <text>`として返ってくる | [確認A](skills/mistlib-unity/references/check-a-first-exchange.md)（英語） |
+| B. Play Modeの繰り返し | ページを開いたまま、同じEditorで続けて開始したPlay Mode（ドメインのリロードあり・なし）が毎回新しいノードIDで接続し、往復が完了し、警告が出ない | [確認B](skills/mistlib-unity/references/check-b-play-mode.md)（英語） |
+
+どちらの確認もまだUnity Editorでは実施していません（[確認済みの範囲](COMPATIBILITY.md)）。Unityを必要としない
+部分は次のコマンドで確認できます。
+
+```sh
+just check                # package layout, native checksums, secret scan, docs consistency
+just compile-check        # runtime, samples, and README C# snippets against a UnityEngine stub
+just check-browser-page   # browser_peer.html with a native 0.7.1 peer that replies like Basic Room
+```
+
+確認Bでは、参加したままのページが次のセッションのノードIDに接続しなくなることがあります。新しく開いたページはすぐに
+接続でき、ページで**Leave**、続けて**Join**を押すと回復します
+（[既知の問題](COMPATIBILITY.md#known-issue-an-open-browser-page-stops-connecting-to-new-sessions)）。
+
 ## ネイティブエンジンとライセンス
 
 同梱のLinux x86_64、Windows x86_64、macOS ARM64ライブラリは公式の
@@ -231,3 +274,7 @@ WebRTCのピアやネットワークサービスにはIPアドレスや接続メ
 Unityのマネージドバインディング、サンプル、ドキュメントは**Apache-2.0**、MistLibのネイティブエンジンは
 **MPL-2.0**です。依存ライブラリにはそれぞれのライセンスが適用されます。
 [LICENSE.md](LICENSE.md)、[LICENSES](Packages/com.tik-choco.mistlib/LICENSES)、[Third Party Notices](Packages/com.tik-choco.mistlib/Third%20Party%20Notices.md)を参照してください。
+
+## メンテナー向け
+
+リリース手順は[RELEASING.md](RELEASING.md)（英語）を参照してください。
