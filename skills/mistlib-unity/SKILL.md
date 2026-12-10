@@ -89,7 +89,9 @@ public sealed class RoomExample : MonoBehaviour
 ```
 
 `MistRuntimeHost` is the component form: it owns a `MistClient`, pumps callbacks in `Update`, and
-disposes in `OnDestroy`.
+disposes in `OnDestroy`. The README's [API reference](../../README.md#api-reference) lists every public
+member, including rooms, `SendMessage`, storage, and configuration; the docs check keeps it in step with
+the package source.
 
 Rules that prevent the common failures:
 

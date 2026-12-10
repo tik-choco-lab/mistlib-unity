@@ -5,7 +5,7 @@ tools used by `scripts/validate-package.sh`. GitHub CLI is optional for status.
 Run `just status` to compare the bundled engine with the latest MistLib release.
 
 1. On `develop`, run `just bump X.Y.Z`. It downloads the official engine binaries,
-   updates versions, checksums, provenance, README mentions, and dates the
+   updates versions, checksums, provenance, README and `llms.txt` mentions, and dates the
    `Unreleased` changelog content in UTC. It then runs `just check`. Repeating the
    current version skips the download and preserves its existing changelog section.
    Unrelated uncommitted changes are refused unless you pass `--allow-dirty`.

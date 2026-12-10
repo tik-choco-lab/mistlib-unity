@@ -164,6 +164,42 @@ public sealed class RoomExample : MonoBehaviour
 `AllConnectionsLost`（9）在已有连接的会话变为空时通知一次，重新连接后可再次触发；
 初始空房间或显式退出不会触发。100/101 属于独立的 wasm 媒体回调（`TrackAdded`/`TrackRemoved`），本原生包装器不公开这些事件。
 
+## API 参考
+
+所有公开类型都在命名空间 `TikChoco.MistLib`（程序集 `TikChoco.MistLib`）中。
+如果这里缺少某个公开成员，`node scripts/check-docs.mjs` 会失败。
+
+`MistClient`（`IDisposable`）。每个进程只能有一个已初始化的客户端；请在调用 `Initialize` 的线程上调用其方法。
+
+| 成员 | 用途 |
+| --- | --- |
+| `GetNativeVersion()`, `GetNativeBuildInfoJson()` | 静态方法。无需初始化即可返回已加载库的版本和构建信息 |
+| `Initialize(MistClientOptions options)` | 启动节点并加入 `InitialRoom`。已有其他客户端初始化时抛出 `InvalidOperationException`；引擎拒绝配置或版本不是 0.7.1 时抛出 `MistNativeException` |
+| `IsInitialized`, `NodeId`, `NativeVersion`, `NativeBuildInfoJson` | `Initialize` 之后的状态。选项为空时 `NodeId` 是生成的 ID |
+| `EventReceived` | `Action<MistEvent>`，由 `PumpCallbacks` 触发 |
+| `LogReceived` | `Action<MistLogEvent>`，由 `PumpCallbacks` 触发 |
+| `PumpCallbacks(int maximumPerQueue = 1024)` | 分发队列中的事件和日志。每帧调用 |
+| `JoinRoom(string roomId)`, `LeaveRoom(string roomId)`, `LeaveAllRooms()` | 加入和离开房间。通过 `RoomJoined`、`RoomJoinFailed`、`RoomLeft` 确认结果 |
+| `SendMessage(string targetNodeId, byte[] data, MistDeliveryMethod deliveryMethod = MistDeliveryMethod.Unreliable, string roomId = null)` | `targetNodeId` 为空时发送给房间内所有已连接的对等端。节点在多个房间中时请传入 `roomId` |
+| `UpdatePosition(Vector3 position, string roomId = null)` | 用于兴趣区域（AOI）的位置。游戏状态通过 `SendMessage` 发送 |
+| `GetConfigJson()`, `SetConfigJson(string configJson)` | 读取或修改引擎配置（[配置与隐私](#配置与隐私)） |
+| `GetStatsJson()` | 引擎统计信息（JSON） |
+| `StorageAdd(string name, byte[] data)`, `StorageAddAt(string name, byte[] data, Vector3 position)` | 以内容寻址方式存储数据，返回 CID 或 `null` |
+| `StorageGet(string cid)` | 返回数据；无法获取时返回 `null` |
+| `Dispose()` | 离开所有房间并停止事件分发。原生运行时仍保持加载（[开发状态](#开发状态)） |
+
+其他类型：
+
+| 类型 | 成员 |
+| --- | --- |
+| `MistClientOptions` | `NodeId`, `SignalingUrl`, `ConfigJson`, `InitialRoom`；常量 `EngineDefaultsJson`（`{}`） |
+| `MistEvent` | `Type`（`MistEventType`）, `RoomId`, `FromNodeId`, `Data`（`byte[]`） |
+| `MistLogEvent` | `Level`（`MistLogLevel`：`Debug`, `Info`, `Warning`, `Error`）, `Message` |
+| `MistDeliveryMethod` | 见[最小用法](#最小用法) |
+| `MistRuntimeHost` | `MonoBehaviour`。`Initialize(MistClientOptions options)`, `Client`；在 `Update` 中分发回调，在 `OnDestroy` 中释放 |
+| `MistVersion` | 常量 `Package` 和 `Engine` |
+| `MistNativeException` | 原生库拒绝调用或返回无效数据时抛出 |
+
 ## 示例
 
 在 Package Manager 窗口中导入示例。

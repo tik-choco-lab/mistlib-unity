@@ -12,7 +12,7 @@ validate:
 scan:
     ./scripts/scan-secrets.sh
 
-# Check that the READMEs (en/ja/zh) and the Agent Skill agree with each other and the package.
+# Check that the READMEs (en/ja/zh), the Agent Skill, and llms.txt agree with each other and the package.
 docs:
     node scripts/check-docs.mjs
 

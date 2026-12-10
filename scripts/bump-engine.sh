@@ -22,7 +22,7 @@ if [[ "$allow_dirty" -eq 0 ]]; then
       "$package_root/Runtime/Plugins/Windows/x86_64/mistlib.dll"|\
       "$package_root/Runtime/Plugins/macOS/ARM64/libmistlib.dylib"|\
       "$package_root/CHANGELOG.md"|"$package_root/LICENSE.md"|\
-      "$package_root/Third Party Notices.md"|LICENSE.md|README.md|README.ja.md|README.zh.md|\
+      "$package_root/Third Party Notices.md"|LICENSE.md|README.md|README.ja.md|README.zh.md|llms.txt|\
       "$package_root/Samples~/BasicRoom/README.md"|"$package_root/Samples~/CapsuleSync/README.md"|\
       scripts/validate-package.sh) ;;
       *) die "unrelated uncommitted change: $file (commit it first or pass --allow-dirty)" ;;
@@ -76,7 +76,7 @@ for (const binary of ['Linux/x86_64/libmistlib.so', 'Windows/x86_64/mistlib.dll'
 write(validator, checks);
 
 const documents = ['LICENSE.md', `${root}/LICENSE.md`, `${root}/Third Party Notices.md`,
-  'README.md', 'README.ja.md', 'README.zh.md',
+  'README.md', 'README.ja.md', 'README.zh.md', 'llms.txt',
   `${root}/Samples~/BasicRoom/README.md`, `${root}/Samples~/CapsuleSync/README.md`];
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const oldVersions = [...new Set([current, engine])].map(escape).join('|');

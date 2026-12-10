@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Docs: added `llms.txt` (outside the package) and an "API reference" section to the READMEs (en/ja/zh)
+  that lists every public type and member. `scripts/check-docs.mjs` now fails when a public member of
+  `Runtime/API` is missing from it, or when `llms.txt` disagrees with the package version, engine
+  versions, install URL, or `Justfile` recipes; `just bump` updates `llms.txt` with the READMEs.
 - Added the Agent Skill `skills/mistlib-unity` (outside the package): route choice between this package
   and the mistlib-examples wrapper, integration rules, and two separate checks, A (a clean project's
   first exchange with a browser) and B (repeated Play Mode sessions). The READMEs (en/ja/zh) gained a

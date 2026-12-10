@@ -1,0 +1,41 @@
+# mistlib-unity
+
+> mistlib-unity is the experimental Unity Package Manager package `com.tik-choco.mistlib` 0.7.1: a C# API (`TikChoco.MistLib.MistClient`, `MistRuntimeHost`) over the bundled MistLib engine 0.7.1 for peer-to-peer rooms in Unity 6 desktop apps. Peers find each other through Nostr relays and exchange messages over WebRTC data channels.
+
+## Choose
+
+- Use this package for Unity desktop apps whose peers all run engine 0.7.1, such as other Unity players or `eval/browser_peer.html` from this repository.
+- To connect Unity to the hosted browser tutorial or demos (engine 0.8.0-beta.6), use the Unity wrapper in mistlib-examples (`MistLib.MistEngine`) instead. Every peer must run the same engine version.
+- Both Unity packages are named `com.tik-choco.mistlib`. Install only one per project.
+- Supported: Unity 6000.0 or newer on Windows x86_64, Linux x86_64 and macOS on Apple silicon. Not Android, iOS or WebGL.
+
+## Install
+
+Add `"com.tik-choco.mistlib": "https://github.com/tik-choco-lab/mistlib-unity.git?path=Packages/com.tik-choco.mistlib#main"` to `dependencies` in `Packages/manifest.json`, then import the Basic Room or Capsule Sync sample from Package Manager.
+
+## Use
+
+- `new MistClient()`, subscribe to `EventReceived`, call `Initialize(new MistClientOptions { InitialRoom = "lobby" })`, call `PumpCallbacks()` every frame, and `Dispose()` in `OnDestroy`. Leave `NodeId` empty so each Play Mode session gets a new ID.
+- Send with `SendMessage(targetNodeId, data, deliveryMethod, roomId)` only after `PeerConnected` for that peer. An empty `targetNodeId` sends to every connected peer in the room.
+- One initialized client per process. Two nodes need two processes, such as the Editor and a player build.
+
+## Verify without the Unity Editor
+
+These run from a shell on Linux x86_64 with Node.js 22 and Python 3, on loopback with a local Nostr relay:
+
+- `just check`: package layout, native checksums, secret scan and docs consistency.
+- `just compile-check`: the package runtime, samples and README C# snippets against a UnityEngine stub (needs a .NET 8 SDK in `eval/.cache/dotnet`).
+- `just check-browser-page`: `eval/browser_peer.html` in headless Chromium exchanges messages with a native 0.7.1 peer.
+- `just eval`: native, browser and C# (`MistClient` on .NET) peers connect, exchange messages and reconnect.
+
+These are proxies. A Unity Editor run, two devices, NAT and TURN are not verified. Do not report proxy results as Unity results.
+
+## Docs
+
+- [README](https://github.com/tik-choco-lab/mistlib-unity/blob/main/README.md): Package choice, install, minimal use, events, API reference, configuration and setup checks. Also in [Japanese](https://github.com/tik-choco-lab/mistlib-unity/blob/main/README.ja.md) and [Chinese](https://github.com/tik-choco-lab/mistlib-unity/blob/main/README.zh.md).
+- [API reference](https://github.com/tik-choco-lab/mistlib-unity/blob/main/README.md#api-reference): Every public type and member.
+- [Agent skill](https://github.com/tik-choco-lab/mistlib-unity/blob/main/skills/mistlib-unity/SKILL.md): Route choice, integration rules, and the two Unity checks: a first exchange with a browser, and repeated Play Mode sessions.
+- [Compatibility](https://github.com/tik-choco-lab/mistlib-unity/blob/main/COMPATIBILITY.md): Versions, what was verified, and known issues. It wins when another document disagrees.
+- [Evaluation](https://github.com/tik-choco-lab/mistlib-unity/blob/main/eval/README.md): How to run the loopback checks.
+- [mistlib-examples llms.txt](https://tik-choco-lab.github.io/mistlib-examples/llms.txt): The Unity-to-browser wrapper and Web wrapper.
+- [tik-choco-lab llms.txt](https://tik-choco-lab.github.io/website/llms.txt): All products and how they depend on each other.

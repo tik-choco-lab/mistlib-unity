@@ -172,6 +172,43 @@ public sealed class RoomExample : MonoBehaviour
 `AllConnectionsLost`（9）は接続済みセッションが空になったとき1回通知し、再接続後に再度有効になります。
 初期空室・明示的退出では発火しません。100/101は別のwasmメディアcallback（`TrackAdded`/`TrackRemoved`）専用で、このラッパーでは公開しません。
 
+## APIリファレンス
+
+公開型はすべて名前空間`TikChoco.MistLib`（アセンブリ`TikChoco.MistLib`）にあります。
+公開メンバーがここに載っていないと`node scripts/check-docs.mjs`が失敗します。
+
+`MistClient`（`IDisposable`）。初期化済みのクライアントは1プロセスに1つだけです。メソッドは
+`Initialize`を呼んだスレッドから呼んでください。
+
+| メンバー | 用途 |
+| --- | --- |
+| `GetNativeVersion()`, `GetNativeBuildInfoJson()` | static。初期化せずに、ロードしたライブラリのバージョンとビルド情報を返す |
+| `Initialize(MistClientOptions options)` | ノードを起動し`InitialRoom`に参加する。別のクライアントが初期化済みなら`InvalidOperationException`、エンジンが設定を拒否したか0.7.1でなければ`MistNativeException` |
+| `IsInitialized`, `NodeId`, `NativeVersion`, `NativeBuildInfoJson` | `Initialize`後の状態。オプションが空なら`NodeId`は生成されたID |
+| `EventReceived` | `Action<MistEvent>`。`PumpCallbacks`から呼ばれる |
+| `LogReceived` | `Action<MistLogEvent>`。`PumpCallbacks`から呼ばれる |
+| `PumpCallbacks(int maximumPerQueue = 1024)` | キューにあるイベントとログを配信する。毎フレーム呼ぶ |
+| `JoinRoom(string roomId)`, `LeaveRoom(string roomId)`, `LeaveAllRooms()` | ルームへの参加と退出。`RoomJoined`、`RoomJoinFailed`、`RoomLeft`で結果を確認する |
+| `SendMessage(string targetNodeId, byte[] data, MistDeliveryMethod deliveryMethod = MistDeliveryMethod.Unreliable, string roomId = null)` | `targetNodeId`が空ならルーム内の接続済みピア全員に送る。複数のルームに参加しているときは`roomId`を渡す |
+| `UpdatePosition(Vector3 position, string roomId = null)` | エリアオブインタレスト用の位置。ゲームの状態は`SendMessage`で送る |
+| `GetConfigJson()`, `SetConfigJson(string configJson)` | エンジン設定の読み取りと変更（[設定とプライバシー](#設定とプライバシー)） |
+| `GetStatsJson()` | エンジンの統計情報（JSON） |
+| `StorageAdd(string name, byte[] data)`, `StorageAddAt(string name, byte[] data, Vector3 position)` | コンテンツアドレス方式でデータを保存し、CIDか`null`を返す |
+| `StorageGet(string cid)` | データを返す。取得できなければ`null` |
+| `Dispose()` | すべてのルームから退出し、イベント配信を止める。ネイティブランタイムはロードされたまま（[開発状況](#開発状況)） |
+
+その他の型:
+
+| 型 | メンバー |
+| --- | --- |
+| `MistClientOptions` | `NodeId`, `SignalingUrl`, `ConfigJson`, `InitialRoom`。定数`EngineDefaultsJson`（`{}`） |
+| `MistEvent` | `Type`（`MistEventType`）, `RoomId`, `FromNodeId`, `Data`（`byte[]`） |
+| `MistLogEvent` | `Level`（`MistLogLevel`: `Debug`, `Info`, `Warning`, `Error`）, `Message` |
+| `MistDeliveryMethod` | [最小の使い方](#最小の使い方)を参照 |
+| `MistRuntimeHost` | `MonoBehaviour`。`Initialize(MistClientOptions options)`, `Client`。`Update`でコールバックを配信し、`OnDestroy`で破棄する |
+| `MistVersion` | 定数`Package`と`Engine` |
+| `MistNativeException` | ネイティブライブラリが呼び出しを拒否したか、不正なデータを返したときに投げられる |
+
 ## サンプル
 
 Package Managerのウィンドウからインポートしてください。

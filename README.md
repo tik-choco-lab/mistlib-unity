@@ -179,6 +179,43 @@ fire for an initially empty room or explicit leave.
 Codes 100/101 remain reserved for the separate wasm media callback (`TrackAdded`/`TrackRemoved`);
 this native Unity wrapper has no corresponding media callback and does not add them to `MistEventType`.
 
+## API reference
+
+Every public type is in the `TikChoco.MistLib` namespace (assembly `TikChoco.MistLib`).
+`node scripts/check-docs.mjs` fails when a public member is missing here.
+
+`MistClient` (`IDisposable`). Only one initialized client per process; call its methods on the thread
+that called `Initialize`.
+
+| Member | Use |
+| --- | --- |
+| `GetNativeVersion()`, `GetNativeBuildInfoJson()` | Static. Version and build details of the loaded library, without initializing |
+| `Initialize(MistClientOptions options)` | Starts the node and joins `InitialRoom`. Throws `InvalidOperationException` when another client is initialized, `MistNativeException` when the engine rejects the configuration or is not 0.7.1 |
+| `IsInitialized`, `NodeId`, `NativeVersion`, `NativeBuildInfoJson` | State after `Initialize`. `NodeId` is the generated ID when the option was empty |
+| `EventReceived` | `Action<MistEvent>`, raised from `PumpCallbacks` |
+| `LogReceived` | `Action<MistLogEvent>`, raised from `PumpCallbacks` |
+| `PumpCallbacks(int maximumPerQueue = 1024)` | Delivers queued events and logs. Call every frame |
+| `JoinRoom(string roomId)`, `LeaveRoom(string roomId)`, `LeaveAllRooms()` | Room membership. Watch `RoomJoined`, `RoomJoinFailed`, and `RoomLeft` |
+| `SendMessage(string targetNodeId, byte[] data, MistDeliveryMethod deliveryMethod = MistDeliveryMethod.Unreliable, string roomId = null)` | An empty `targetNodeId` sends to every connected peer in the room. Pass `roomId` when the node is in more than one room |
+| `UpdatePosition(Vector3 position, string roomId = null)` | Position for the area of interest. Game state goes through `SendMessage` |
+| `GetConfigJson()`, `SetConfigJson(string configJson)` | Read or change the engine configuration ([Configuration and privacy](#configuration-and-privacy)) |
+| `GetStatsJson()` | Engine statistics as JSON |
+| `StorageAdd(string name, byte[] data)`, `StorageAddAt(string name, byte[] data, Vector3 position)` | Stores a content-addressed blob and returns its CID, or `null` |
+| `StorageGet(string cid)` | Returns the blob, or `null` when it is not available |
+| `Dispose()` | Leaves every room and stops event delivery. The native runtime stays loaded ([Status](#status)) |
+
+Other types:
+
+| Type | Members |
+| --- | --- |
+| `MistClientOptions` | `NodeId`, `SignalingUrl`, `ConfigJson`, `InitialRoom`; constant `EngineDefaultsJson` (`{}`) |
+| `MistEvent` | `Type` (`MistEventType`), `RoomId`, `FromNodeId`, `Data` (`byte[]`) |
+| `MistLogEvent` | `Level` (`MistLogLevel`: `Debug`, `Info`, `Warning`, `Error`), `Message` |
+| `MistDeliveryMethod` | See [Minimal use](#minimal-use) |
+| `MistRuntimeHost` | `MonoBehaviour`. `Initialize(MistClientOptions options)`, `Client`; pumps callbacks in `Update` and disposes in `OnDestroy` |
+| `MistVersion` | Constants `Package` and `Engine` |
+| `MistNativeException` | Thrown when the native library rejects a call or returns invalid data |
+
 ## Samples
 
 Import samples from the Package Manager window.
