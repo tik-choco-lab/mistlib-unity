@@ -125,6 +125,13 @@ public sealed class RoomExample : MonoBehaviour
 | `Unreliable` | 2 | 欠落・順序変更の可能性あり |
 | `ReliableUnordered` | 3 | 信頼性あり、順序保証なし。非対応のピアには信頼性・順序保証ありで配信 |
 
+**ピアへの送信は、そのピアの`PeerConnected`を受け取ってから行ってください。** それより前に送ったメッセージは
+失われることがあります。`ReliableOrdered`では、そのピアへの以降の`ReliableOrdered`のメッセージも約8秒間保留されます。
+受信側が欠けたメッセージを待ってから諦めるためです。[隔離環境での評価](COMPATIBILITY.md#isolated-connection-evaluation)
+（英語）では、参加した直後から`ReliableOrdered`で送ったピアは、30回中22回で最初のメッセージが届くまで参加から
+8.4〜9.2秒かかりました。`PeerConnected`を待ってから送ったピアは、30回中30回でイベントから20ミリ秒以内に届きました。
+ほかの配信方法では保留は起きませんでした。
+
 `MistClient.GetNativeVersion()`と`MistClient.GetNativeBuildInfoJson()`はクライアントを初期化せずに
 ロード済みライブラリを照会できます。初期化後は`client.NativeVersion`と`client.NativeBuildInfoJson`から
 バージョンとビルド情報を取得できます。初期化には0.7.1が必要です。
@@ -172,8 +179,30 @@ client.Initialize(new MistClientOptions
 ```
 
 省略したキーにはネイティブ側の既定値が適用されます。`GetConfigJson()`は設定済みの認証情報も含む
-解決済み設定を返します。未知のキーは拒否されます。`SignalingUrl`は従来のWebSocketトランスポートを選択し、
+解決済み設定を返します。一部だけを指定する`ConfigJson`では`GetConfigJson()`と同じキーを使います。
+`aoiRange`や`iceServers`のようなトップレベルのキーと、`signaling`オブジェクトです。未知のキーや、
+一部だけの設定での`"webrtc": {"iceServers": []}`のような入れ子のオブジェクトは拒否され、
+`Initialize`は`MistNativeException`を投げます。`SignalingUrl`は従来のWebSocketトランスポートを選択し、
 空でない`ConfigJson`との併用はできません。
+
+エンジンの設定はプロセスが終わるまで残ります。同じプロセスでの2回目以降の`Initialize`（同じEditorでの
+次のPlay Modeなど）は、既定値ではなく前回のセッションの設定から始まります。このとき`ConfigJson`が空だと、
+前回設定したリレーやICEサーバーがそのまま使われます。既定値に戻すには、変更したキーをすべて設定し直すか、
+Editorを再起動してください。
+
+### 外部サービスなしで試す
+
+同じマシンの2つのノードは、ループバック上のNostrリレーを通して互いを見つけられます。リレーの一覧、STUN、
+公開リレーは使いません。
+
+```csharp
+ConfigJson = "{\"signaling\":{\"mode\":\"nostr\",\"nostr\":{\"relays\":[\"ws://127.0.0.1:7777\"]," +
+             "\"inviteSalt\":\"my-local-test\",\"inviteCode\":\"local-1\"}},\"iceServers\":[]}"
+```
+
+このアドレスで動くNIP-01リレーなら何でも使えます。このリポジトリにはテスト用の最小のリレーがあります：
+`cd eval && npm ci && node relay.mjs 7777`。両方のノードで同じ設定を使ってください。別のマシンのノードには
+到達できるリレーが必要で、NATを越える場合は`iceServers`にSTUNまたはTURNサーバーを指定します。
 
 0.7.1では、信頼性あり・順序保証なしのbulk転送と適応的ペーシングを含むCP50ストレージ転送設定が
 既定で有効です。変更する場合はflat形式の設定JSONで`storageTransfer`、完全な設定JSONで

@@ -26,3 +26,7 @@ bump version *args:
 # Check the release plan; pass --push to publish main and the tag.
 release version *args:
     ./scripts/release.sh "$@"
+
+# Run the isolated loopback connection evaluation (see eval/README.md); passes options to run.mjs.
+eval *args:
+    cd eval && npm ci --no-audit --no-fund && node run.mjs "$@"

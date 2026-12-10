@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Docs: added the isolated connection evaluation of 2026-12-10 to `COMPATIBILITY.md` (first connection,
+  message exchange, and reconnection between native, browser, and mixed peers on engine 0.7.1, on one
+  machine over loopback). The READMEs now say to send to a peer only after its `PeerConnected`: in the
+  evaluation, `ReliableOrdered` messages sent from the join onward first got through 8.4–9.2 s after
+  the join in 22 of 30 trials, and within 20 ms of `PeerConnected` in 30 of 30 when the sender waited.
+- Docs: the READMEs explain that a partial `ConfigJson` uses the flat keys `GetConfigJson()` returns
+  (`iceServers`, not a nested `webrtc` object), that a later `Initialize` in the same process starts
+  from the previous configuration, and how to try two nodes on one machine with a loopback relay and
+  no external services. The `ConfigJson` rejection message names the flat-key rule.
+- Added `eval/` (outside the package): the harness used for the evaluation, with a minimal loopback
+  Nostr relay (`eval/relay.mjs`).
+
 - Docs: added a "Which MistLib package?" guide to the READMEs (browser tutorial first, this package vs.
   the mistlib-examples Unity wrapper vs. mistlib, engine-version matching, and MistNet as a separate
   earlier library). Moved the maintainer note to the end of the English README.

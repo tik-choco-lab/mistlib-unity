@@ -54,6 +54,78 @@ Starting with the next package release, the Editor also disposes a client that i
 initialized when Play Mode ends or before a script reload, and logs a warning. Dispose clients
 yourself, for example from `OnDestroy` or with `MistRuntimeHost`.
 
+## Isolated connection evaluation
+
+**Checked (2026-12-10)** with the harness in [`eval/`](eval/README.md), on one Linux x86_64 machine
+(kernel 7.0, glibc 2.43) over loopback only. Discovery used a Nostr relay on `127.0.0.1`, with
+`iceServers: []` and a fresh invite code per run. No public relay, relay list, or STUN server was
+used. Sampling every 250 ms found 0 sockets with a non-loopback remote address, and the browser
+made 0 requests to other hosts.
+
+| Peer | Engine | Runtime |
+| --- | --- | --- |
+| `native` | 0.7.1, the package's `libmistlib.so` (commit `ec586ec`) | Python 3.14 ctypes, one process per peer |
+| `web` | `@tik-choco/mistlib@0.7.1` wasm (commit `ec586ec`) | Headless Chromium 159.0.8154.6 (Playwright 1.65.2), one tab per peer |
+
+Each row has 10 trials with fresh peers and a fresh room. Times are median / p95 in milliseconds.
+"Both ways" means a `ReliableUnordered` test message, resent every 200 ms, has arrived in both
+directions. It is timed from the join call (first connection) or from when peer b was killed or
+left (reconnection). A trial succeeds when both ways work within 60 s.
+
+| Pair | Case | Success | `PeerConnected` | Both ways | Survivor's `PeerDisconnected` |
+| --- | --- | --- | --- | --- | --- |
+| native–native | First connection | 10/10 | 482 / 675 | 603 / 815 | — |
+| native–web | First connection | 10/10 | 607 / 1103 | 613 / 1108 | — |
+| web–web | First connection | 10/10 | 619 / 1023 | 620 / 1025 | — |
+| native–native | b killed, restarted with the same node ID | 10/10 | 83 / 3046 | 225 / 3233 | 77 / 89 |
+| native–web | b (web) closed, reopened with the same node ID | 10/10 | 3354 / 3370 | 3360 / 3385 | 116 / 130 |
+| web–web | b closed, reopened with the same node ID | 10/10 | 265 / 272 | 266 / 273 | not reported |
+| native–native | b killed, restarted with a new node ID | 10/10 | 31 / 235 | 220 / 422 | 10666 / 12668 |
+| native–web | b (web) closed, reopened with a new node ID | 10/10 | 349 / 364 | 357 / 370 | 12656 / 14561 |
+| web–web | b closed, reopened with a new node ID | 10/10 | 219 / 265 | 258 / 276 | 10411 / 11811 |
+| native–native | b left and re-initialized in the same process with a new node ID (the call order of a second Play Mode session) | 10/10 | 66 / 267 | 254 / 454 | 52 / 53 |
+| native–web | Same, b is web | 10/10 | 294 / 300 | 309 / 310 | 53 / 54 |
+| web–web | Same | 10/10 | 211 / 312 | 212 / 406 | 3 / 3 |
+| native–native | b killed and not restarted | 10/10 | — | — | 12467 / 14671 |
+| native–web | b (web) closed and not reopened | 10/10 | — | — | 13964 / 14363 |
+| web–web | b closed and not reopened | 10/10 | — | — | 11991 / 12008 |
+
+Message exchange: after the first connection, each side sent 200 messages per delivery method,
+5 ms apart, both as direct messages and as room broadcasts. Across the three pairs and 10 trials,
+all 96,000 messages arrived, with no duplicates and none out of order. The p95 latency was at most
+1.1 ms, measured by wall clock.
+
+What this means for a first connection:
+
+- **Send to a peer only after `PeerConnected` for it.** When both sides sent the test message with
+  `ReliableOrdered` from the join onward, it got through only 8.4–9.2 s after the join in 22 of 30
+  trials (native–native 2/10, native–web 10/10, web–web 10/10). With a native receiver, only the
+  direction from the browser was delayed. The 0.7.1 receiver holds ordered messages that follow a
+  missing one for up to 8 s (`REORDER_GAP_TIMEOUT`). When each side waited for `PeerConnected`
+  first, all 30 trials got through within 20 ms of the event. `UnreliableOrdered`, `Unreliable`, and
+  `ReliableUnordered` were not delayed. As a spot check, native engine 0.7.3 also showed the delay
+  in 1 of 10 native–native trials.
+- A peer that crashes or closes its tab without leaving is reported as `PeerDisconnected` after
+  about 10–15 s. A peer that leaves first is reported within about 50 ms in native–native and
+  native–web pairs.
+- When a browser peer returns with the same node ID, a native peer took about 3.4 s to reconnect,
+  compared with about 0.3 s with a new node ID.
+- Chromium hides host addresses behind mDNS names by default. The runs above turned that off
+  (`--disable-features=WebRtcHideLocalIpsWithMdns`). With the browser default, 5 of 5 first
+  connections still succeeded in each of native–web and web–web, but native–web took 1540 ms
+  (median) to `PeerConnected` instead of 607 ms.
+- A partial configuration must use the flat `iceServers` key; engine 0.7.1 rejects
+  `{"webrtc":{"iceServers":[]}}`.
+
+**Not verified by this evaluation:**
+
+- The Unity Editor and Unity players (Mono or IL2CPP). The `MistClient` C# layer was not run either:
+  `eval/csharp` compiles it on .NET, but the .NET SDK could not be installed in the evaluation
+  environment.
+- Windows, macOS, and any second device. Peers on one LAN, behind home NATs, on mobile or CGNAT
+  networks, or with UDP blocked were not tested, nor were STUN, TURN, packet loss, relay outages,
+  more than two peers, long sessions, storage, and media.
+
 ## Package checks
 
 `bash scripts/validate-package.sh` checks the package layout, version declarations, native exports,

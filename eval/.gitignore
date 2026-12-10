@@ -1,0 +1,7 @@
+node_modules/
+results/
+.cache/
+__pycache__/
+csharp/*.csproj
+csharp/bin/
+csharp/obj/

@@ -1,0 +1,16 @@
+{
+  "name": "mistlib-unity-eval",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "eval": "node run.mjs"
+  },
+  "dependencies": {
+    "@tik-choco/mistlib": "0.7.1",
+    "playwright": "1.65.2",
+    "ws": "8.18.3"
+  }
+}

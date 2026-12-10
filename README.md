@@ -129,6 +129,14 @@ the deprecated native `leave_room()` takes no arguments and leaves all rooms.
 | `Unreliable` | 2 | May drop or reorder messages |
 | `ReliableUnordered` | 3 | Reliable, may reorder; falls back to reliable ordered on peers without support |
 
+**Send to a peer only after `PeerConnected` for it.** A message sent earlier can be lost. With
+`ReliableOrdered` it can also hold back your following `ReliableOrdered` messages to that peer for about
+8 seconds, because the receiver waits for the missing message before it gives up on it. In the
+[isolated evaluation](COMPATIBILITY.md#isolated-connection-evaluation), peers that sent `ReliableOrdered`
+from the moment they joined first got a message through 8.4–9.2 seconds after the join in 22 of 30
+trials. Peers that waited for `PeerConnected` got it through within 20 ms of the event in
+30 of 30. The other delivery methods were not held back.
+
 `MistClient.GetNativeVersion()` and `MistClient.GetNativeBuildInfoJson()` query the loaded library
 without initializing a client. After initialization, use `client.NativeVersion` and
 `client.NativeBuildInfoJson` for the version and exact build details. Initialization requires 0.7.1.
@@ -193,8 +201,31 @@ client.Initialize(new MistClientOptions
 ```
 
 Omitted keys keep the native defaults. `GetConfigJson()` returns the resolved configuration, including
-any configured credentials. Unknown keys are rejected. `SignalingUrl` selects the legacy WebSocket
-transport and cannot be combined with a non-empty `ConfigJson`.
+any configured credentials. A partial `ConfigJson` uses the same keys as `GetConfigJson()`: flat
+top-level keys such as `aoiRange` and `iceServers`, plus the `signaling` object. Unknown keys, and
+nested objects such as `"webrtc": {"iceServers": []}` in a partial configuration, are rejected, and
+`Initialize` throws `MistNativeException`.
+`SignalingUrl` selects the legacy WebSocket transport and cannot be combined with a non-empty
+`ConfigJson`.
+
+The engine keeps its configuration for the life of the process. A later `Initialize` in the same
+process, such as the next Play Mode session in the same Editor, starts from the previous session's
+settings rather than from the defaults. An empty `ConfigJson` then keeps the relays and ICE servers you
+set before. Set every key you changed again, or restart the Editor, to go back to the defaults.
+
+### Try it without external services
+
+Two nodes on one machine can find each other through a Nostr relay on loopback, with no relay list,
+STUN, or public relay:
+
+```csharp
+ConfigJson = "{\"signaling\":{\"mode\":\"nostr\",\"nostr\":{\"relays\":[\"ws://127.0.0.1:7777\"]," +
+             "\"inviteSalt\":\"my-local-test\",\"inviteCode\":\"local-1\"}},\"iceServers\":[]}"
+```
+
+Any NIP-01 relay on that address works. This repository includes a minimal one for testing:
+`cd eval && npm ci && node relay.mjs 7777`. Use the same settings in both nodes. Nodes on other
+machines need a relay they can reach and, across NATs, STUN or TURN servers in `iceServers`.
 
 0.7.1 enables the engine's CP50 storage transfer defaults, including reliable unordered bulk
 transfers and adaptive pacing. Override them through `storageTransfer` in flat configuration JSON

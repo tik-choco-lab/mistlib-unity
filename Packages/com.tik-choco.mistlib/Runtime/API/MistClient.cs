@@ -86,7 +86,9 @@ namespace TikChoco.MistLib
                     {
                         throw new MistNativeException(
                             "The native engine rejected ConfigJson. A Nostr configuration needs a relay " +
-                            "source and, when it names public relays, its own inviteSalt and inviteCode.");
+                            "source and, when it names public relays, its own inviteSalt and inviteCode. " +
+                            "Unknown keys are rejected; use the flat keys GetConfigJson returns, such as " +
+                            "iceServers, not nested objects such as webrtc.");
                     }
                 }
                 else

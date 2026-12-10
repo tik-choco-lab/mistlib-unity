@@ -119,6 +119,12 @@ public sealed class RoomExample : MonoBehaviour
 | `Unreliable` | 2 | 可能丢失消息或乱序 |
 | `ReliableUnordered` | 3 | 可靠，无顺序保证；对不支持的节点回退到可靠有序传递 |
 
+**请在收到某个节点的 `PeerConnected` 之后再向它发送消息。** 更早发送的消息可能丢失。使用
+`ReliableOrdered` 时，之后发往该节点的 `ReliableOrdered` 消息还会被暂缓约 8 秒，因为接收方会先等待缺失的消息，
+超时后才放弃。在[隔离环境评估](COMPATIBILITY.md#isolated-connection-evaluation)（英文）中，加入后立即用
+`ReliableOrdered` 发送的节点，在 30 次中有 22 次要到加入后 8.4–9.2 秒才收到第一条消息；等待 `PeerConnected`
+后再发送的节点，30 次中 30 次都在该事件后 20 毫秒内收到。其他传递方式没有出现暂缓。
+
 `MistClient.GetNativeVersion()` 和 `MistClient.GetNativeBuildInfoJson()` 无需初始化客户端即可查询
 已加载的库。初始化后可通过 `client.NativeVersion` 和 `client.NativeBuildInfoJson` 获取版本和
 具体构建信息。初始化要求引擎版本为 0.7.1。
@@ -165,7 +171,27 @@ client.Initialize(new MistClientOptions
 ```
 
 省略的键使用原生默认值。`GetConfigJson()` 返回解析后的完整配置，其中也包含已配置的凭据。
-未知的键会被拒绝。`SignalingUrl` 用于选择旧版 WebSocket 传输，不能与非空 `ConfigJson` 同时使用。
+只指定部分值的 `ConfigJson` 使用与 `GetConfigJson()` 相同的键：`aoiRange`、`iceServers` 等顶层键，
+以及 `signaling` 对象。未知的键，以及部分配置中 `"webrtc": {"iceServers": []}` 这样的嵌套对象会被拒绝，
+`Initialize` 会抛出 `MistNativeException`。`SignalingUrl` 用于选择旧版 WebSocket 传输，不能与非空
+`ConfigJson` 同时使用。
+
+引擎配置在进程结束前一直保留。同一进程中之后的 `Initialize`（例如同一 Editor 中的下一次 Play Mode）
+从上一次会话的设置开始，而不是从默认值开始。此时若 `ConfigJson` 为空，会继续使用之前设置的中继和
+ICE 服务器。要恢复默认值，请重新设置所有改过的键，或重启 Editor。
+
+### 不依赖外部服务试用
+
+同一台机器上的两个节点可以通过回环地址上的 Nostr 中继互相发现，不使用中继列表、STUN 或公共中继：
+
+```csharp
+ConfigJson = "{\"signaling\":{\"mode\":\"nostr\",\"nostr\":{\"relays\":[\"ws://127.0.0.1:7777\"]," +
+             "\"inviteSalt\":\"my-local-test\",\"inviteCode\":\"local-1\"}},\"iceServers\":[]}"
+```
+
+任何在该地址运行的 NIP-01 中继都可以使用。本仓库包含一个用于测试的最小中继：
+`cd eval && npm ci && node relay.mjs 7777`。两个节点请使用相同设置。其他机器上的节点需要可访问的中继，
+跨 NAT 时还需在 `iceServers` 中指定 STUN 或 TURN 服务器。
 
 0.7.1 默认启用 CP50 存储传输设置，包括可靠无序的批量传输和自适应节奏控制。
 可通过扁平配置 JSON 的 `storageTransfer` 或完整配置 JSON 的 `storage.transfer` 覆盖设置；

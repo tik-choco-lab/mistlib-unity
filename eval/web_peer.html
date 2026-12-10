@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MistLib eval web peer</title>
+<script type="module">
+// Same JSON command protocol as native_peer.py. The orchestrator calls window.peerCommand(cmd)
+// and receives events through the exposed window.peerEmit binding.
+import initWasm, * as mist from './node_modules/@tik-choco/mistlib/mistlib_wasm.js';
+
+const emit = (obj) => window.peerEmit(obj);
+const received = new Map(); // `${phase}|${method}` -> { seqs, lat }
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
+function onEvent(kind, from, payload, room) {
+  const t = Date.now();
+  const bytes = payload instanceof Uint8Array ? payload : new Uint8Array(payload ?? []);
+  if (kind === 0) {
+    let msg;
+    try { msg = JSON.parse(decoder.decode(bytes)); } catch { return; }
+    if (msg.k === 'm') {
+      const key = `${msg.p}|${msg.m}`;
+      if (!received.has(key)) received.set(key, { seqs: [], lat: [] });
+      const r = received.get(key);
+      r.seqs.push(msg.s);
+      r.lat.push(t - msg.t);
+    } else if (msg.k === 'h') {
+      emit({ ev: 'hello', t, from, tag: msg.tag });
+    }
+    return;
+  }
+  if (kind === 1 || kind === 4 || kind === 7 || kind === 8) return;
+  emit({ ev: 'mist', t, kind, room: room ?? '', from: from ?? '',
+    data: decoder.decode(bytes.slice(0, 300)) });
+}
+
+function send(target, obj, method, room = '') {
+  const data = encoder.encode(JSON.stringify(obj));
+  if (room) mist.send_message_in_room(room, target, data, method);
+  else mist.send_message(target, data, method);
+}
+
+function stats(phase) {
+  const out = {};
+  for (const [key, r] of received) {
+    const [p, m] = key.split('|');
+    if (p !== phase) continue;
+    const seen = new Set();
+    let dup = 0, ooo = 0, high = -1;
+    for (const s of r.seqs) {
+      if (seen.has(s)) { dup++; continue; }
+      seen.add(s);
+      if (s < high) ooo++;
+      high = Math.max(high, s);
+    }
+    out[m] = { unique: seen.size, dup, outOfOrder: ooo, latencies: r.lat };
+  }
+  return out;
+}
+
+async function burst(c) {
+  const start = performance.now();
+  for (let seq = 0; seq < c.count; seq++) {
+    const due = start + seq * c.intervalMs;
+    const wait = due - performance.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    send(c.target, { k: 'm', p: c.phase, m: c.method, s: seq, t: Date.now() }, c.method, c.room || '');
+  }
+  emit({ ev: 'burstDone', method: c.method, phase: c.phase });
+}
+
+window.peerCommand = (c) => {
+  switch (c.cmd) {
+    case 'init': {
+      mist.register_event_callback(onEvent);
+      const ok = mist.init_with_config(c.nodeId, JSON.stringify(c.config));
+      emit({ ev: 'init', t: Date.now(), ok, config: mist.get_config() });
+      break;
+    }
+    case 'join':
+      emit({ ev: 'joinCalled', t: Date.now() });
+      mist.join_room(c.room);
+      break;
+    case 'hello':
+      send(c.target, { k: 'h', tag: c.tag }, c.method ?? 0);
+      break;
+    case 'burst':
+      burst(c);
+      break;
+    case 'stats':
+      emit({ ev: 'stats', phase: c.phase, methods: stats(c.phase) });
+      break;
+    case 'leave':
+      mist.leave_all_rooms();
+      emit({ ev: 'left', t: Date.now() });
+      break;
+    case 'quit':
+      mist.leave_all_rooms();
+      break;
+  }
+};
+
+await initWasm();
+emit({ ev: 'ready', t: Date.now(), version: mist.get_version(), buildInfo: mist.get_build_info() });
+</script>
